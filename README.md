@@ -11,6 +11,13 @@ Projekt hobbystyczny, tworzony dla siebie i znajomych. Większość kodu powsta�
 APK, instrukcja obsługi i lista zmian są w publicznym repozytorium wydań:
 **https://github.com/panZaba/DeskClock-releases**
 
+Strona główna projektu i pobieranie najnowszej wersji:
+**https://panzaba.github.io/DeskClock-releases/**
+
+Pytania, problemy, błędy zgłaszamy via Facebook:
+**https://www.facebook.com/groups/2183071565749290**
+
+
 Aplikacja ma dwa kanały aktualizacji: stabilny i beta. Sprawdza, czy jest nowa wersja, a plik APK pobiera dopiero po kliknięciu użytkownika. Przed instalacją weryfikuje jego sumę SHA-256.
 
 ## Co potrafi
