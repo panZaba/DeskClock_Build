@@ -13,7 +13,7 @@
     <string-array name="landscape_values" translatable="false"><item>sensor</item><item>normal</item><item>reverse</item></string-array>
     <string-array name="icon_set_entries"><item>Photo</item><item>Klasyczne</item></string-array>
     <string-array name="icon_set_values" translatable="false"><item>photo</item><item>classic</item></string-array>
-    <string-array name="bg_mode_entries"><item>Czarne</item><item>Jednolity kolor</item><item>Gradient ręczny</item><item>Gradient dobowy</item><item>Obraz</item></string-array>
+    <string-array name="bg_mode_entries"><item>Czarne</item><item>Jednolity kolor</item><item>Gradient ręczny</item><item>Gradient dobowy</item><item>Zdjęcia (ramka)</item></string-array>
     <string-array name="bg_mode_values" translatable="false"><item>black</item><item>solid</item><item>gradient</item><item>daycycle</item><item>image</item></string-array>
     <string-array name="bg_dir_entries"><item>Pionowy</item><item>Poziomy</item><item>Ukośny</item><item>Radialny</item></string-array>
     <string-array name="bg_dir_values" translatable="false"><item>vertical</item><item>horizontal</item><item>diagonal</item><item>radial</item></string-array>
@@ -33,4 +33,6 @@
     <string-array name="update_channel_values" translatable="false"><item>stable</item><item>beta</item></string-array>
     <string-array name="cal_sync_entries"><item>Wyłączona</item><item>Co 5 minut</item><item>Co 15 minut</item><item>Co 60 minut</item></string-array>
     <string-array name="cal_sync_values" translatable="false"><item>0</item><item>5</item><item>15</item><item>60</item></string-array>
+    <string-array name="frame_interval_entries"><item>3 min</item><item>5 min</item><item>10 min</item><item>15 min</item><item>30 min</item></string-array>
+    <string-array name="frame_order_entries"><item>Wg nazwy pliku</item><item>Wg daty zdjęcia (EXIF)</item><item>Losowo</item></string-array>
 </resources>

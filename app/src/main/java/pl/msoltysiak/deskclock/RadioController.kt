@@ -10,6 +10,8 @@ import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackException
 import com.google.android.exoplayer2.Player
 import com.google.android.exoplayer2.audio.AudioAttributes
+import com.google.android.exoplayer2.metadata.Metadata
+import com.google.android.exoplayer2.metadata.icy.IcyInfo
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -32,6 +34,14 @@ class RadioController(
     private var detail = ""
     private var station: RadioStation? = null
     private val retryRunnable = Runnable { reconnectNow() }
+    /** Tytuł utworu z metadanych ICY strumienia („RDS”); pusty, gdy stacja go nie podaje. */
+    private var trackTitle = ""
+    /** Wyłącznik czasowy: 0 = wyłączony, inaczej 30/60/90 minut od ostatniego ustawienia. */
+    private var sleepMinutes = 0
+    private val sleepRunnable = Runnable {
+        Diag.log("Wyłącznik czasowy radia: koniec")
+        stop()
+    }
 
     init {
         RadioTls.installForLegacyIfNeeded()
@@ -68,13 +78,30 @@ class RadioController(
                 override fun onPlayerError(error: PlaybackException) {
                     if (!released && station != null) scheduleReconnect(error.message ?: "Błąd odtwarzania")
                 }
+
+                override fun onMetadata(metadata: Metadata) {
+                    if (released || station == null) return
+                    for (index in 0 until metadata.length()) {
+                        val entry = metadata.get(index)
+                        if (entry is IcyInfo) {
+                            val title = cleanTitle(entry.title)
+                            if (title != trackTitle) {
+                                trackTitle = title
+                                publish()
+                            }
+                        }
+                    }
+                }
             })
     }
 
     fun currentStation(): RadioStation? = station
     fun currentState(): State = state
     fun currentDetail(): String = detail
-    fun volumePercent(): Int = ((player?.volume ?: savedVolume()) * 100f).toInt().coerceIn(0, 100)
+    fun currentTrackTitle(): String = trackTitle
+    fun currentSleepMinutes(): Int = sleepMinutes
+    fun volumePercent(): Int = Math.round((player?.volume ?: savedVolume()) * 100f).coerceIn(0, 100)
+    fun lastStationId(): String? = try { prefs.getString(LAST_STATION_KEY, null) } catch (_: ClassCastException) { null }
     fun isActive(): Boolean = station != null && state != State.IDLE
 
     fun toggle(station: RadioStation) {
@@ -90,6 +117,8 @@ class RadioController(
         this.station = station
         retryCount = 0
         detail = ""
+        trackTitle = ""
+        prefs.edit().putString(LAST_STATION_KEY, station.id).apply()
         try {
             releasePlayer()
             val activePlayer = createPlayer().also { player = it }
@@ -108,8 +137,38 @@ class RadioController(
         retryCount = 0
         station = null
         detail = ""
+        trackTitle = ""
+        cancelSleep()
         releasePlayer()
         setState(State.IDLE)
+    }
+
+    /**
+     * Kolejne wywołania: 30 → 60 → 90 → wyłączony. Każde ustawienie liczy czas od nowa.
+     * Gdy radio nie gra, timer nie startuje i zwracane jest null.
+     */
+    fun cycleSleep(): Int? {
+        if (released) return null
+        if (!isActive()) {
+            cancelSleep()
+            return null
+        }
+        val next = when (sleepMinutes) {
+            0 -> 30
+            30 -> 60
+            60 -> 90
+            else -> 0
+        }
+        handler.removeCallbacks(sleepRunnable)
+        sleepMinutes = next
+        if (next > 0) handler.postDelayed(sleepRunnable, next * 60_000L)
+        Diag.log("Wyłącznik czasowy radia: ${if (next > 0) "$next min" else "wyłączony"}")
+        return next
+    }
+
+    private fun cancelSleep() {
+        handler.removeCallbacks(sleepRunnable)
+        sleepMinutes = 0
     }
 
     fun setVolumePercent(value: Int) {
@@ -190,28 +249,131 @@ class RadioController(
 
     companion object {
         private const val VOLUME_KEY = "radio_volume"
+        private const val LAST_STATION_KEY = "radio_last_station"
+
+        /** Usuwa znaki sterujące i nadmiarowe odstępy; ogranicza długość do rozsądnej. */
+        fun cleanTitle(raw: String?): String = raw.orEmpty()
+            .replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .trim('-', ' ')
+            .take(200)
         private val RETRY_DELAYS_MS = longArrayOf(2_000L, 5_000L, 12_000L, 30_000L, 60_000L)
     }
 }
 
+/** Funkcje ekranu głównego potrzebne pilotowi i stronie WWW (odświeżanie, ramka na zdjęcia). */
+class RadioHooks(
+    val refresh: () -> Unit = {},
+    val nextPhoto: () -> Boolean = { false },
+    val isPhotoFrame: () -> Boolean = { false }
+)
+
 /** Łączy odtwarzacz, panel i ikonę bez rozlewania logiki radia po MainActivity. */
 class RadioCoordinator(
     private val activity: Activity,
-    private val face: ClockFaceView
+    private val face: ClockFaceView,
+    private val hooks: RadioHooks = RadioHooks()
 ) : RemoteRadioControl {
     private val repository = RadioStationRepository(activity)
+    private val prefs = Prefs(activity)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var panel: RadioPanelDialog? = null
     @Volatile private var remoteServer: RemoteRadioServer? = null
     @Volatile private var remoteAddress: String? = null
     private var remoteRequestedPort = 0
-    private val controller = RadioController(activity) { state, _, _ ->
+    // RadioController woła callback już w swoim init, zanim pole `controller` zostanie przypisane —
+    // dlatego tytuł czytamy przez referencję, która do końca konstrukcji jest null.
+    private var controllerRef: RadioController? = null
+    private val controller = RadioController(activity) { state, station, _ ->
         face.radioPlaying = state == RadioController.State.PLAYING
         face.invalidate()
         panel?.onPlaybackChanged()
+        applyRdsText(state, station, controllerRef?.currentTrackTitle().orEmpty())
+    }.also { controllerRef = it }
+
+    // ------------------------------------------------------------ RDS (tytuł utworu w polu daty)
+    /** Wywoływane po każdej zmianie stanu radia, tytułu oraz ustawienia RDS. */
+    fun updateRdsText() {
+        applyRdsText(controller.currentState(), controller.currentStation(), controller.currentTrackTitle())
     }
 
+    private fun applyRdsText(state: RadioController.State, current: RadioStation?, title: String) {
+        val playing = state == RadioController.State.PLAYING
+        face.rdsText = if (prefs.rdsEnabled && current != null && playing) {
+            "\u266A " + title.ifBlank { current.name }
+        } else ""
+    }
+
+    fun rdsEnabled(): Boolean = prefs.rdsEnabled
+
+    fun setRdsEnabled(on: Boolean) {
+        prefs.setRdsEnabled(on)
+        updateRdsText()
+    }
+
+    // ------------------------------------------------------------ akcje pilota / klawiatury
+    /** Zmienia głośność o [delta] punktów procentowych, z wyrównaniem do wielokrotności 5. Zwraca nowy poziom. */
+    fun stepVolume(delta: Int): Int {
+        val current = controller.volumePercent()
+        val aligned = ((current + 2) / 5) * 5
+        val next = (aligned + delta).coerceIn(0, 100)
+        controller.setVolumePercent(next)
+        panel?.onPlaybackChanged()
+        return next
+    }
+
+    /** Następna (+1) lub poprzednia (-1) stacja z listy, liczona od grającej albo ostatnio granej. */
+    fun stepStation(direction: Int): Boolean {
+        val stations = repository.load()
+        if (stations.isEmpty()) return false
+        val referenceId = controller.currentStation()?.id ?: controller.lastStationId()
+        val index = stations.indexOfFirst { it.id == referenceId }
+        val next = if (index < 0) {
+            if (direction > 0) 0 else stations.size - 1
+        } else {
+            ((index + direction) % stations.size + stations.size) % stations.size
+        }
+        controller.play(stations[next])
+        return true
+    }
+
+    /** Włącza ostatnio graną stację albo wyłącza radio. true = włączone, false = wyłączone, null = brak stacji. */
+    fun toggleRadio(): Boolean? {
+        if (controller.isActive()) {
+            controller.stop()
+            return false
+        }
+        val stations = repository.load()
+        if (stations.isEmpty()) return null
+        val last = controller.lastStationId()
+        controller.play(stations.firstOrNull { it.id == last } ?: stations[0])
+        return true
+    }
+
+    /** Ulubiona stacja = pozycja 1–9 na liście stacji. Już grająca stacja nie jest restartowana. */
+    fun playFavorite(number: Int): Boolean {
+        val station = repository.load().getOrNull(number - 1) ?: return false
+        val sameActive = controller.currentStation()?.id == station.id && controller.isActive()
+        if (!sameActive) controller.play(station)
+        return true
+    }
+
+    /** Przełącza Bluetooth. Zwraca nowy stan albo null, gdy urządzenie na to nie pozwala. */
+    fun toggleBluetooth(): Boolean? {
+        val state = BluetoothAudio.state(activity)
+        if (!state.supported) return null
+        val target = !state.enabled
+        if (!BluetoothAudio.setEnabled(target)) return null
+        mainHandler.postDelayed({ panel?.onBluetoothChanged() }, 2_500L)
+        return target
+    }
+
+    /** 30 → 60 → 90 → wyłączony; null, gdy radio nie gra. */
+    fun cycleSleepTimer(): Int? = controller.cycleSleep()
+
     fun openPanel() {
+        BluetoothAudio.prepare(activity)
         panel?.dismiss()
         panel = RadioPanelDialog(activity, repository, controller, { remoteAddress }) { panel = null }.also { it.show() }
     }
@@ -222,6 +384,7 @@ class RadioCoordinator(
             stopRemoteControl()
             return
         }
+        BluetoothAudio.prepare(activity)
         if (remoteServer != null && remoteRequestedPort == port) return
         stopRemoteControl()
         remoteRequestedPort = port
@@ -278,8 +441,29 @@ class RadioCoordinator(
             currentStationId = controller.currentStation()?.id,
             state = controller.currentState(),
             detail = controller.currentDetail(),
-            volumePercent = controller.volumePercent()
+            volumePercent = controller.volumePercent(),
+            sleepMinutes = controller.currentSleepMinutes(),
+            rdsEnabled = prefs.rdsEnabled,
+            photoFrame = hooks.isPhotoFrame()
         )
+    }
+
+    override fun cycleSleep(): Int? = onMain { controller.cycleSleep() }
+
+    override fun refreshNow() {
+        onMain {
+            hooks.refresh()
+            Unit
+        }
+    }
+
+    override fun nextPhoto(): Boolean = onMain { hooks.nextPhoto() }
+
+    override fun setRds(on: Boolean) {
+        onMain {
+            setRdsEnabled(on)
+            Unit
+        }
     }
 
     override fun toggleStation(id: String): Boolean = onMain {
@@ -316,6 +500,37 @@ class RadioCoordinator(
     override fun reorderStations(ids: List<String>): Boolean {
         val result = repository.reorder(ids)
         if (result) mainHandler.post { panel?.onStationsChanged() }
+        return result
+    }
+
+    /** Usunięcie z WWW: grająca stacja jest najpierw zatrzymywana, panel na tablecie się odświeża. */
+    override fun removeStation(id: String): Boolean {
+        onMain {
+            if (controller.currentStation()?.id == id) controller.stop()
+            Unit
+        }
+        val removed = repository.removeById(id)
+        if (removed) mainHandler.post { panel?.onStationsChanged() }
+        return removed
+    }
+
+    override fun bluetoothState(): BtState = BluetoothAudio.state(activity)
+
+    override fun bluetoothPower(on: Boolean): Boolean {
+        val result = BluetoothAudio.setEnabled(on)
+        mainHandler.postDelayed({ panel?.onBluetoothChanged() }, 2_500L)
+        return result
+    }
+
+    override fun bluetoothConnect(address: String): Boolean {
+        val result = BluetoothAudio.connect(activity, address)
+        mainHandler.postDelayed({ panel?.onBluetoothChanged() }, 2_500L)
+        return result
+    }
+
+    override fun bluetoothDisconnect(address: String): Boolean {
+        val result = BluetoothAudio.disconnect(activity, address)
+        mainHandler.postDelayed({ panel?.onBluetoothChanged() }, 1_500L)
         return result
     }
 

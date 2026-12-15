@@ -13,7 +13,7 @@
     <string-array name="landscape_values" translatable="false"><item>sensor</item><item>normal</item><item>reverse</item></string-array>
     <string-array name="icon_set_entries"><item>Photo</item><item>Classic</item></string-array>
     <string-array name="icon_set_values" translatable="false"><item>photo</item><item>classic</item></string-array>
-    <string-array name="bg_mode_entries"><item>Black</item><item>Solid colour</item><item>Manual gradient</item><item>Day-cycle gradient</item><item>Image</item></string-array>
+    <string-array name="bg_mode_entries"><item>Black</item><item>Solid colour</item><item>Manual gradient</item><item>Day-cycle gradient</item><item>Photos (frame)</item></string-array>
     <string-array name="bg_mode_values" translatable="false"><item>black</item><item>solid</item><item>gradient</item><item>daycycle</item><item>image</item></string-array>
     <string-array name="bg_dir_entries"><item>Vertical</item><item>Horizontal</item><item>Diagonal</item><item>Radial</item></string-array>
     <string-array name="bg_dir_values" translatable="false"><item>vertical</item><item>horizontal</item><item>diagonal</item><item>radial</item></string-array>
@@ -33,4 +33,8 @@
     <string-array name="update_channel_values" translatable="false"><item>stable</item><item>beta</item></string-array>
     <string-array name="cal_sync_entries"><item>Off</item><item>Every 5 minutes</item><item>Every 15 minutes</item><item>Every 60 minutes</item></string-array>
     <string-array name="cal_sync_values" translatable="false"><item>0</item><item>5</item><item>15</item><item>60</item></string-array>
+    <string-array name="frame_interval_entries"><item>3 min</item><item>5 min</item><item>10 min</item><item>15 min</item><item>30 min</item></string-array>
+    <string-array name="frame_order_entries"><item>By file name</item><item>By photo date (EXIF)</item><item>Random</item></string-array>
+    <string-array name="frame_interval_values" translatable="false"><item>3</item><item>5</item><item>10</item><item>15</item><item>30</item></string-array>
+    <string-array name="frame_order_values" translatable="false"><item>name</item><item>exif</item><item>random</item></string-array>
 </resources>

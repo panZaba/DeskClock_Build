@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- RDS: tytuł utworu w polu daty -->
+    <string name="p_rds">RDS – tytuł utworu w polu daty</string>
+    <string name="p_rds_sum">Gdy gra radio, pole daty pokazuje na zmianę: 5 s datę, potem ♪ tytuł utworu (długi tytuł się przewija). Bez tytułu pokazuje nazwę stacji.</string>
+
+    <!-- Klawiatura / pilot -->
+    <string name="screen_keys">Klawiatura i pilot</string>
+    <string name="screen_keys_sum">Sterowanie radiem i zegarem z klawiatury, prezentera lub pilota</string>
+    <string name="p_keys_enabled">Obsługa klawiatury i pilota</string>
+    <string name="p_keys_enabled_sum">Przypisane klawisze obsługuje DeskClock, pozostałe działają normalnie</string>
+    <string name="keys_mapping">Przypisz klawisze</string>
+    <string name="keys_mapping_none">Brak przypisanych klawiszy</string>
+    <string name="keys_mapping_count">Przypisane klawisze: %1$d</string>
+    <string name="keys_mapping_hint">Dotknij akcji i naciśnij klawisz na klawiaturze lub pilocie. Krótkie naciśnięcie i przytrzymanie (co najmniej 0,6 s) to osobne klawisze.</string>
+    <string name="p_keys_info">Warto wiedzieć</string>
+    <string name="p_keys_info_sum">Klawisze działają tylko wtedy, gdy widoczny jest główny ekran DeskClock (także z ramką na zdjęcia). Wyłączenie Bluetooth rozłącza też pilota lub klawiaturę Bluetooth – włączysz go wtedy tylko z ekranu albo ze strony WWW.</string>
+    <string name="keys_unassigned">nieprzypisane</string>
+    <string name="keys_assign_another">Przypisz kolejny klawisz</string>
+    <string name="keys_clear">Usuń przypisania</string>
+    <string name="keys_press_now">Naciśnij teraz klawisz…\n(krótko albo przytrzymaj)</string>
+    <string name="keys_detected">Klawisz: %1$s\npuść, aby zapisać</string>
+    <string name="keys_detected_long">Klawisz: %1$s – przytrzymanie\npuść, aby zapisać</string>
+    <string name="keys_long_suffix">%1$s (przytrzymanie)</string>
+    <string name="keys_conflict">Ten klawisz jest przypisany do „%1$s”. Przypisać go zamiast tego do „%2$s”?</string>
+    <string name="keys_replace">Zastąp</string>
+
+    <string name="key_action_vol_up">Głośniej</string>
+    <string name="key_action_vol_down">Ciszej</string>
+    <string name="key_action_station_next">Następna stacja</string>
+    <string name="key_action_station_prev">Poprzednia stacja</string>
+    <string name="key_action_radio_toggle">Radio włącz / wyłącz</string>
+    <string name="key_action_bt_toggle">Bluetooth włącz / wyłącz</string>
+    <string name="key_action_favorite">Ulubiona stacja %1$d</string>
+    <string name="key_action_photo_next">Ramka – następne zdjęcie</string>
+    <string name="key_action_sleep">Wyłącznik czasowy radia (30 / 60 / 90 min / wył.)</string>
+    <string name="key_action_refresh">Odśwież (zerowanie cyklu odświeżania)</string>
+</resources>

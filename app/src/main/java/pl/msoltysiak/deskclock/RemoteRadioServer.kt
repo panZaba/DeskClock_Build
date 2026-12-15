@@ -35,6 +35,7 @@ class RemoteRadioServer(
         Thread(runnable, "DeskClock-http-client").apply { isDaemon = true }
     }
     @Volatile private var serverSocket: ServerSocket? = null
+    private val worldLock = Any()
     @Volatile var actualPort: Int = 0
         private set
 
@@ -155,6 +156,31 @@ class RemoteRadioServer(
             writeJson(output, 200, JSONObject().put("ok", true).put("stations", stationsJson(stations)))
             return
         }
+        if (request.method == "GET" && request.path == "/api/catalog") {
+            val entries = try { RadioCatalog.polishStations(appContext) } catch (e: Exception) {
+                writeJson(output, 503, errorJson("Katalog stacji jest niedostępny: ${safeDetail(e.message)}"))
+                return
+            }
+            writeJson(output, 200, JSONObject().put("ok", true).put("stations", catalogJson(entries)))
+            return
+        }
+        if (request.method == "GET" && request.path == "/api/world") {
+            val query = request.query["q"].orEmpty().trim().take(60)
+            if (query.length < 2) {
+                writeJson(output, 400, errorJson("Wpisz co najmniej 2 znaki"))
+                return
+            }
+            val entries = try { worldSearch(query) } catch (e: Exception) {
+                writeJson(output, 503, errorJson("Katalog stacji jest niedostępny: ${safeDetail(e.message)}"))
+                return
+            }
+            writeJson(output, 200, JSONObject().put("ok", true).put("stations", catalogJson(entries)))
+            return
+        }
+        if (request.method == "GET" && request.path == "/api/bt") {
+            writeJson(output, 200, btJson(control.bluetoothState()))
+            return
+        }
         if (request.method == "GET" && request.path == "/api/streams") {
             val name = request.query["name"].orEmpty().trim().take(80)
             val streamUrl = request.query["url"].orEmpty().trim().take(MAX_URL_CHARS)
@@ -207,6 +233,44 @@ class RemoteRadioServer(
                 }
             }
             "/api/stations" -> addStation(request, output)
+            "/api/remove" -> {
+                val id = request.json().optString("id").trim().take(160)
+                if (id.isBlank() || !control.removeStation(id)) writeJson(output, 404, errorJson("Nie znaleziono stacji"))
+                else writeJson(output, 200, okJson())
+            }
+            "/api/bt/power" -> {
+                val on = request.json().optBoolean("on", false)
+                if (control.bluetoothPower(on)) writeJson(output, 200, okJson())
+                else writeJson(output, 409, errorJson("Nie udało się zmienić stanu Bluetooth"))
+            }
+            "/api/bt/connect", "/api/bt/disconnect" -> {
+                val address = request.json().optString("address").trim().take(32)
+                if (!address.matches(Regex("[0-9A-Fa-f:]{17}"))) {
+                    writeJson(output, 400, errorJson("Nieprawidłowy adres urządzenia"))
+                } else {
+                    val ok = if (request.path == "/api/bt/connect") control.bluetoothConnect(address) else control.bluetoothDisconnect(address)
+                    if (ok) writeJson(output, 200, okJson())
+                    else writeJson(output, 409, errorJson("Operacja Bluetooth nie powiodła się"))
+                }
+            }
+            "/api/sleep" -> {
+                val minutes = control.cycleSleep()
+                if (minutes == null) writeJson(output, 409, errorJson("Wyłącznik czasowy działa tylko, gdy radio gra"))
+                else writeJson(output, 200, okJson().put("sleep", minutes))
+            }
+            "/api/refresh" -> {
+                control.refreshNow()
+                writeJson(output, 200, okJson())
+            }
+            "/api/photo/next" -> {
+                if (control.nextPhoto()) writeJson(output, 200, okJson())
+                else writeJson(output, 409, errorJson("Ramka na zdjęcia nie jest włączona albo ma tylko jedno zdjęcie"))
+            }
+            "/api/rds" -> {
+                val on = request.json().optBoolean("on", false)
+                control.setRds(on)
+                writeJson(output, 200, okJson().put("rds", on))
+            }
             "/api/reorder" -> {
                 val source = request.json().optJSONArray("ids")
                 if (source == null || source.length() > 200) {
@@ -289,7 +353,28 @@ class RemoteRadioServer(
         put("detail", snapshot.detail.take(300))
         put("currentStationId", snapshot.currentStationId ?: JSONObject.NULL)
         put("volume", snapshot.volumePercent)
+        put("sleep", snapshot.sleepMinutes)
+        put("rds", snapshot.rdsEnabled)
+        put("frame", snapshot.photoFrame)
         put("stations", stationsJson(snapshot.stations))
+    }
+
+    private fun catalogJson(entries: List<CatalogEntry>): JSONArray = JSONArray().apply {
+        entries.forEach { put(it.toJson().put("cn", RadioCatalog.countryName(it.country))) }
+    }
+
+    /** Jedno światowe zapytanie naraz — kolejne czekają, zamiast mnożyć połączenia na starym tablecie. */
+    private fun worldSearch(query: String): List<CatalogEntry> = synchronized(worldLock) { RadioCatalog.searchWorld(query) }
+
+    private fun btJson(state: BtState): JSONObject = JSONObject().apply {
+        put("ok", true)
+        put("supported", state.supported)
+        put("enabled", state.enabled)
+        put("devices", JSONArray().apply {
+            state.devices.forEach {
+                put(JSONObject().put("address", it.address).put("name", it.name).put("connected", it.connected).put("audio", it.audio))
+            }
+        })
     }
 
     private fun stationsJson(stations: List<RadioStation>): JSONArray = JSONArray().apply {

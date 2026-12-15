@@ -15,7 +15,10 @@ data class RemoteRadioSnapshot(
     val currentStationId: String?,
     val state: RadioController.State,
     val detail: String,
-    val volumePercent: Int
+    val volumePercent: Int,
+    val sleepMinutes: Int = 0,
+    val rdsEnabled: Boolean = false,
+    val photoFrame: Boolean = false
 )
 
 /** Wąski interfejs serwera. Implementacja pilnuje wątku głównego dla RadioController. */
@@ -26,6 +29,18 @@ interface RemoteRadioControl {
     fun setVolume(percent: Int)
     fun addValidatedStation(station: RadioStation): RadioStationRepository.AddResult
     fun reorderStations(ids: List<String>): Boolean
+    fun removeStation(id: String): Boolean
+    fun bluetoothState(): BtState
+    fun bluetoothPower(on: Boolean): Boolean
+    fun bluetoothConnect(address: String): Boolean
+    fun bluetoothDisconnect(address: String): Boolean
+    /** Wyłącznik czasowy 30 → 60 → 90 → 0; null, gdy radio nie gra. */
+    fun cycleSleep(): Int?
+    /** Zeruje istniejący cykl odświeżania (jak dotknięcie zegara). */
+    fun refreshNow()
+    /** Następne zdjęcie; false, gdy ekran nie jest w trybie ramki na zdjęcia. */
+    fun nextPhoto(): Boolean
+    fun setRds(on: Boolean)
 }
 
 /** Adres bieżącego Wi-Fi/Ethernetu oraz kontrola nagłówków Host/Origin bez DNS. */

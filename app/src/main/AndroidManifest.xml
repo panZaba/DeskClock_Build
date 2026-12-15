@@ -68,6 +68,12 @@
             android:theme="@style/SettingsTheme" />
 
         <activity
+            android:name=".PhotoFrameActivity"
+            android:exported="false"
+            android:label="@string/frame_title"
+            android:theme="@style/SettingsTheme" />
+
+        <activity
             android:name=".LayoutEditorActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode"
             android:exported="false"

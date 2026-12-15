@@ -57,6 +57,9 @@ class Prefs(context: Context) {
     val bgImageGradient get() = bool("bg_image_gradient", true)
     val bgImageBlur get() = int("bg_image_blur", 0).coerceIn(0, 20)
     val bgImageVer get() = sp.getLong("bg_image_ver", 0L)
+    val frameIntervalMinutes get() = str("frame_interval", "5").toIntOrNull()?.coerceIn(1, 120) ?: 5
+    val frameOrder get() = str("frame_order", "name")
+    fun bumpBackgroundImage() { sp.edit().putLong("bg_image_ver", System.currentTimeMillis()).apply() }
     val dayIntensity get() = int("day_intensity", 65).coerceIn(0, 100)
 
     // Kalendarz
@@ -141,6 +144,13 @@ class Prefs(context: Context) {
     val remoteRadioEnabled get() = bool("remote_radio_enabled", true)
     val remoteRadioPort get() = str("remote_radio_port", "8080").toIntOrNull()?.coerceIn(1024, 65528) ?: 8080
     val remoteRadioActualPort get() = int("remote_radio_actual_port", 0).takeIf { it in 1..65535 }
+    // RDS (tytuł utworu w polu daty) i obsługa klawiatury / pilota
+    val rdsEnabled get() = bool("rds_enabled", true)
+    fun setRdsEnabled(on: Boolean) { sp.edit().putBoolean("rds_enabled", on).apply() }
+    val keysEnabled get() = bool("keys_enabled", false)
+    var keyBindingsJson: String
+        get() = str("key_bindings", "")
+        set(v) { sp.edit().putString("key_bindings", v).apply() }
     val updateChannel get() = if (str("update_channel", UpdateManager.CHANNEL_STABLE) == UpdateManager.CHANNEL_BETA)
         UpdateManager.CHANNEL_BETA else UpdateManager.CHANNEL_STABLE
 

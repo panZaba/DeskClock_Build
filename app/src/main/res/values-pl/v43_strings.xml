@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IMGW-PIB: wymagane brzmienie informacji o źródle (warunek korzystania z danych). Nie zmieniać. -->
+    <string name="imgw_attribution">Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy. Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone</string>
+    <string name="p_imgw_terms_title">Źródło danych i warunki IMGW-PIB</string>
+
+    <!-- Ramka na zdjęcia -->
+    <string name="p_frame_manage">Zdjęcia w ramce…</string>
+    <string name="p_frame_count">Zdjęć w zbiorze: %1$d</string>
+    <string name="p_frame_empty">Brak zdjęć — dotknij, aby dodać</string>
+    <string name="p_frame_interval">Zmiana zdjęcia co</string>
+    <string name="p_frame_order">Kolejność zdjęć</string>
+    <string name="frame_title">Zdjęcia w ramce</string>
+    <string name="frame_add">Dodaj zdjęcia</string>
+    <string name="frame_remove_selected">Usuń zaznaczone (%1$d)</string>
+    <string name="frame_select_all">Zaznacz wszystkie</string>
+    <string name="frame_select_none">Odznacz</string>
+    <string name="frame_empty_hint">Brak zdjęć. Dotknij „Dodaj zdjęcia”, aby wybrać jedno lub kilka naraz.</string>
+    <string name="frame_importing">Dodawanie zdjęć: %1$d z %2$d…</string>
+    <string name="frame_imported">Dodano zdjęć: %1$d</string>
+    <string name="frame_import_failed">Nie udało się dodać części zdjęć: %1$d</string>
+    <string name="frame_limit">Osiągnięto limit %1$d zdjęć</string>
+    <string name="frame_remove_title">Usunąć zdjęcia?</string>
+    <string name="frame_remove_message">Usunąć zaznaczone zdjęcia (%1$d) z ramki? Oryginały w galerii zostaną nietknięte.</string>
+    <string name="frame_placeholder">Dodaj zdjęcia</string>
+    <string name="frame_placeholder_sub">Ustawienia → Tło → Zdjęcia w ramce</string>
+
+    <!-- Bluetooth -->
+    <string name="bt_button">Bluetooth</string>
+    <string name="bt_title">Bluetooth — głośnik</string>
+    <string name="bt_power">Bluetooth włączony</string>
+    <string name="bt_off_info">Bluetooth jest wyłączony.</string>
+    <string name="bt_no_devices">Brak sparowanych urządzeń. Sparuj głośnik w ustawieniach Androida.</string>
+    <string name="bt_connected">połączono</string>
+    <string name="bt_connect">Połącz</string>
+    <string name="bt_disconnect">Rozłącz</string>
+    <string name="bt_working">Proszę czekać…</string>
+    <string name="bt_failed">Operacja Bluetooth nie powiodła się.</string>
+    <string name="bt_unsupported">Na tej wersji Androida aplikacja nie może sterować Bluetooth.</string>
+
+    <!-- Katalog stacji -->
+    <string name="radio_catalog_title">Katalog stacji</string>
+    <string name="radio_catalog_filter_hint">Filtruj nazwy, np. rock</string>
+    <string name="radio_catalog_loading">Wczytywanie katalogu polskich stacji…</string>
+    <string name="radio_catalog_count">Polskie stacje: %1$d z %2$d</string>
+    <string name="radio_catalog_more">… i jeszcze %1$d — doprecyzuj filtr</string>
+    <string name="radio_catalog_world">Szukaj w całym katalogu</string>
+    <string name="radio_catalog_world_header">Cały świat</string>
+    <string name="radio_catalog_world_searching">Szukanie na całym świecie…</string>
+    <string name="radio_catalog_world_none">Na świecie nic nie znaleziono.</string>
+    <string name="radio_catalog_world_hint">Wpisz co najmniej 3 znaki, aby szukać też na całym świecie.</string>
+    <string name="p_support">Podziękowania</string>
+    <string name="p_support_sum">Jeśli DeskClock Ci się przydaje, możesz postawić autorowi kawę: buycoffee.to/panzaba. Bez ciśnienia ;)</string>
+    <string name="support_no_browser">Nie znaleziono przeglądarki. Adres: https://buycoffee.to/panzaba</string>
+</resources>

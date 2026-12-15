@@ -2,6 +2,8 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <Preference android:key="support_author" android:title="@string/p_support" android:summary="@string/p_support_sum" />
+
     <PreferenceScreen android:key="screen_appearance" android:title="@string/screen_appearance" android:summary="@string/screen_appearance_sum">
         <ListPreference android:key="date_format" android:title="@string/p_date_format" android:entries="@array/date_format_entries" android:entryValues="@array/date_format_values" android:defaultValue="d MMM yyyy EEEE" android:summary="%s" />
         <ListPreference android:key="time_format" android:title="@string/p_time_format" android:entries="@array/time_format_entries" android:entryValues="@array/time_format_values" android:defaultValue="24" android:summary="%s" />
@@ -9,6 +11,7 @@
         <pl.msoltysiak.deskclock.ColorPreference android:key="text_color" android:title="@string/p_text_color" android:defaultValue="#FFEAF0FF" />
         <ListPreference android:key="global_font" android:title="@string/p_global_font" android:entries="@array/font_entries" android:entryValues="@array/font_values" android:defaultValue="deskclock_thin" android:summary="%s" />
         <CheckBoxPreference android:key="show_wifi" android:title="@string/p_show_wifi" android:defaultValue="true" />
+        <CheckBoxPreference android:key="rds_enabled" android:title="@string/p_rds" android:summary="@string/p_rds_sum" android:defaultValue="true" />
         <ListPreference android:key="forecast_days" android:title="@string/p_forecast_days" android:entries="@array/forecast_days_entries" android:entryValues="@array/forecast_days_values" android:defaultValue="3" android:summary="%s" />
         <CheckBoxPreference android:key="burn_in" android:title="@string/p_burn_in" android:summary="@string/p_burn_in_sum" android:defaultValue="true" />
         <CheckBoxPreference android:key="temp_colors" android:title="@string/p_temp_colors" android:summary="@string/p_temp_colors_sum" android:defaultValue="false" />
@@ -32,7 +35,9 @@
         <pl.msoltysiak.deskclock.ColorPreference android:key="bg_color2" android:title="@string/p_bg_color2" android:defaultValue="#FF070D1C" />
         <ListPreference android:key="bg_dir" android:title="@string/p_bg_dir" android:entries="@array/bg_dir_entries" android:entryValues="@array/bg_dir_values" android:defaultValue="vertical" android:summary="%s" />
         <pl.msoltysiak.deskclock.SeekBarPreference android:key="day_intensity" android:title="@string/p_day_intensity" android:defaultValue="65" app:minValue="0" app:maxValue="100" app:unitSuffix="%" />
-        <Preference android:key="bg_image_pick" android:title="@string/p_bg_pick" />
+        <Preference android:key="bg_frame_manage" android:title="@string/p_frame_manage" />
+        <ListPreference android:key="frame_interval" android:title="@string/p_frame_interval" android:entries="@array/frame_interval_entries" android:entryValues="@array/frame_interval_values" android:defaultValue="5" android:summary="%s" />
+        <ListPreference android:key="frame_order" android:title="@string/p_frame_order" android:entries="@array/frame_order_entries" android:entryValues="@array/frame_order_values" android:defaultValue="name" android:summary="%s" />
         <ListPreference android:key="bg_fit" android:title="@string/p_bg_fit" android:entries="@array/bg_fit_entries" android:entryValues="@array/bg_fit_values" android:defaultValue="crop" android:summary="%s" />
         <pl.msoltysiak.deskclock.SeekBarPreference android:key="bg_image_dim" android:title="@string/p_bg_dim" android:defaultValue="40" app:minValue="0" app:maxValue="90" app:unitSuffix="%" />
         <CheckBoxPreference android:key="bg_image_gradient" android:title="@string/p_bg_grad" android:summary="@string/p_bg_grad_sum" android:defaultValue="true" />
@@ -88,7 +93,7 @@
         <ListPreference android:key="imgw_county" android:title="@string/p_imgw_county" android:defaultValue="1465" />
         <ListPreference android:key="imgw_municipality" android:title="@string/p_imgw_municipality" android:defaultValue="1465048" />
         <pl.msoltysiak.deskclock.SeekBarPreference android:key="warning_font_percent" android:title="@string/p_warning_font_percent" android:defaultValue="78" app:minValue="40" app:maxValue="100" app:unitSuffix="%" />
-        <Preference android:key="imgw_terms" android:title="@string/p_imgw_source" android:summary="@string/p_imgw_terms" android:selectable="false" />
+        <Preference android:key="imgw_terms" android:title="@string/p_imgw_source" android:summary="@string/imgw_attribution" />
     </PreferenceScreen>
 
     <PreferenceScreen android:key="screen_remote_radio" android:title="@string/remote_radio_settings" android:summary="@string/remote_radio_settings_summary">
@@ -98,6 +103,12 @@
         <EditTextPreference android:key="remote_radio_port" android:title="@string/remote_radio_port" android:defaultValue="8080" android:inputType="number" />
         <Preference android:key="remote_radio_address" android:title="@string/remote_radio_address" android:selectable="false" />
         <Preference android:key="remote_radio_security" android:title="@string/remote_radio_security" android:summary="@string/remote_radio_security_summary" android:selectable="false" />
+    </PreferenceScreen>
+
+    <PreferenceScreen android:key="screen_keys" android:title="@string/screen_keys" android:summary="@string/screen_keys_sum">
+        <CheckBoxPreference android:key="keys_enabled" android:title="@string/p_keys_enabled" android:summary="@string/p_keys_enabled_sum" android:defaultValue="false" />
+        <Preference android:key="keys_mapping" android:title="@string/keys_mapping" />
+        <Preference android:key="keys_info" android:title="@string/p_keys_info" android:summary="@string/p_keys_info_sum" android:selectable="false" />
     </PreferenceScreen>
 
     <PreferenceScreen android:key="screen_updates" android:title="@string/screen_updates" android:summary="@string/screen_updates_sum">

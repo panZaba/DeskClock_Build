@@ -21,6 +21,7 @@ import android.graphics.Typeface
 import android.provider.CalendarContract
 import android.view.Gravity
 import android.view.GestureDetector
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
@@ -60,6 +61,18 @@ class MainActivity : Activity() {
     private lateinit var brightness: BrightnessController
     private lateinit var wifiReconnect: WifiReconnect
     private lateinit var radio: RadioCoordinator
+    private lateinit var osd: OsdView
+
+    // Klawiatura / pilot: przypisania i stan bieżącego naciśnięcia
+    private var keysOn = false
+    private var keyMap: Map<String, KeyAction> = emptyMap()
+    private var keyDownCode = -1
+    private var keyLongFired = false
+    private var pendingLongAction: KeyAction? = null
+    private val longPressTask = Runnable {
+        keyLongFired = true
+        pendingLongAction?.let { runKeyAction(it) }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = lowPriorityExecutor("DeskClock-weather-network")
@@ -108,6 +121,7 @@ class MainActivity : Activity() {
         private const val CALENDAR_OFFSET_MS = 90_000L
         private const val UPDATE_OFFSET_MS = 270_000L
         private const val WEATHER_INTERVAL_MS = 15L * 60L * 1000L
+        private const val NO_VALUE = "\u2013"
 
         /** Ustaw false, aby jutrzejszy komunikat kończył się na „Jutro …; 80%”. */
         private const val SHOW_START_TIME_FOR_TOMORROW = true
@@ -134,8 +148,14 @@ class MainActivity : Activity() {
         root.addView(face, FrameLayout.LayoutParams(mp, mp))
         root.addView(frontFx, FrameLayout.LayoutParams(mp, mp))
         root.addView(dimView, FrameLayout.LayoutParams(mp, mp))
+        osd = OsdView(this)
+        root.addView(osd, FrameLayout.LayoutParams(mp, mp))
         setContentView(root)
-        radio = RadioCoordinator(this, face)
+        radio = RadioCoordinator(this, face, RadioHooks(
+            refresh = { restartRefreshCycle() },
+            nextPhoto = { bgView.nextPhoto() },
+            isPhotoFrame = { bgView.isPhotoFrame() }
+        ))
 
         setupInsets()
         setupGestures()
@@ -188,6 +208,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(longPressTask)
+        keyDownCode = -1
+        osd.hideNow()
         unregisterCalendarObserver()
         brightness.stop()
         backFx.setRunning(false)
@@ -218,6 +241,70 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (prefs.launcherMode) return
         super.onBackPressed()
+    }
+
+    // ================================================================ klawiatura / pilot
+    /**
+     * Przechwytywane są tylko przypisane klawisze; pozostałe działają jak dotąd.
+     * Klawisz z samym krótkim naciśnięciem reaguje od razu. Gdy ma też akcję długą,
+     * krótka wykona się po puszczeniu klawisza, a długa po 600 ms trzymania (raz).
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!keysOn || keyMap.isEmpty()) return super.dispatchKeyEvent(event)
+        val code = event.keyCode
+        val shortAction = keyMap[KeyBindings.key(code, false)]
+        val longAction = keyMap[KeyBindings.key(code, true)]
+        if (shortAction == null && longAction == null) return super.dispatchKeyEvent(event)
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                handler.removeCallbacks(longPressTask)
+                keyLongFired = false
+                if (longAction == null) {
+                    keyDownCode = -1
+                    shortAction?.let { runKeyAction(it) }
+                } else {
+                    keyDownCode = code
+                    pendingLongAction = longAction
+                    handler.postDelayed(longPressTask, KeyBindings.LONG_PRESS_MS)
+                }
+            }
+            KeyEvent.ACTION_UP -> if (code == keyDownCode) {
+                handler.removeCallbacks(longPressTask)
+                keyDownCode = -1
+                if (!keyLongFired) shortAction?.let { runKeyAction(it) }
+            }
+        }
+        return true
+    }
+
+    private fun runKeyAction(action: KeyAction) {
+        try {
+            when (action) {
+                KeyAction.VOL_UP -> osd.show(OsdView.Icon.VOLUME_UP, "+ " + radio.stepVolume(5))
+                KeyAction.VOL_DOWN -> osd.show(OsdView.Icon.VOLUME_DOWN, "\u2212 " + radio.stepVolume(-5))
+                KeyAction.STATION_NEXT -> osd.show(OsdView.Icon.RADIO, if (radio.stepStation(1)) ">>" else NO_VALUE)
+                KeyAction.STATION_PREV -> osd.show(OsdView.Icon.RADIO, if (radio.stepStation(-1)) "<<" else NO_VALUE)
+                KeyAction.RADIO_TOGGLE -> osd.show(OsdView.Icon.RADIO, when (radio.toggleRadio()) {
+                    true -> "ON"; false -> "OFF"; null -> NO_VALUE
+                })
+                KeyAction.BT_TOGGLE -> osd.show(OsdView.Icon.BLUETOOTH, when (radio.toggleBluetooth()) {
+                    true -> "ON"; false -> "OFF"; null -> NO_VALUE
+                })
+                KeyAction.PHOTO_NEXT -> osd.show(OsdView.Icon.PHOTO, if (bgView.nextPhoto()) ">>" else NO_VALUE)
+                KeyAction.SLEEP -> osd.show(OsdView.Icon.SLEEP, when (val minutes = radio.cycleSleepTimer()) {
+                    null -> NO_VALUE; 0 -> "OFF"; else -> minutes.toString()
+                })
+                KeyAction.REFRESH -> {
+                    restartRefreshCycle()
+                    osd.show(OsdView.Icon.REFRESH)
+                }
+                else -> if (action.favorite > 0) {
+                    osd.show(OsdView.Icon.HEART, if (radio.playFavorite(action.favorite)) action.favorite.toString() else NO_VALUE)
+                }
+            }
+        } catch (e: Exception) {
+            Diag.log("Klawisz ${action.id}: ${e.javaClass.simpleName}: ${e.message}")
+        }
     }
 
     // ================================================================ okno / pełny ekran
@@ -411,6 +498,9 @@ class MainActivity : Activity() {
         if (!prefs.burnIn) { face.shiftX = 0f; face.shiftY = 0f }
 
         bgView.configure(prefs, weather)
+        keysOn = prefs.keysEnabled
+        keyMap = KeyBindings.load(prefs)
+        radio.updateRdsText()
 
         previewActive = prefs.previewFx != null && System.currentTimeMillis() < prefs.previewUntil
 
@@ -631,6 +721,7 @@ class MainActivity : Activity() {
         }
         if (warning.office.isNotBlank()) lines += "\n${getString(R.string.warning_office, warning.office)}"
         lines += getString(R.string.warning_source, ImgwWarningSource.SOURCE_NAME)
+        lines += "\n${getString(R.string.imgw_attribution)}"
         val density = resources.displayMetrics.density
         val title = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

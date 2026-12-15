@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IMGW-PIB: required attribution wording (condition of data use). Keep in Polish, do not change. -->
+    <string name="imgw_attribution">Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy. Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone</string>
+    <string name="p_imgw_terms_title">IMGW-PIB data source and terms</string>
+
+    <string name="p_frame_manage">Photo frame pictures…</string>
+    <string name="p_frame_count">Pictures in the set: %1$d</string>
+    <string name="p_frame_empty">No pictures — tap to add</string>
+    <string name="p_frame_interval">Change picture every</string>
+    <string name="p_frame_order">Picture order</string>
+    <string name="frame_title">Photo frame pictures</string>
+    <string name="frame_add">Add pictures</string>
+    <string name="frame_remove_selected">Remove selected (%1$d)</string>
+    <string name="frame_select_all">Select all</string>
+    <string name="frame_select_none">Clear selection</string>
+    <string name="frame_empty_hint">No pictures yet. Tap “Add pictures” to choose one or several at once.</string>
+    <string name="frame_importing">Adding pictures: %1$d of %2$d…</string>
+    <string name="frame_imported">Pictures added: %1$d</string>
+    <string name="frame_import_failed">Some pictures could not be added: %1$d</string>
+    <string name="frame_limit">Limit of %1$d pictures reached</string>
+    <string name="frame_remove_title">Remove pictures?</string>
+    <string name="frame_remove_message">Remove the selected pictures (%1$d) from the frame? Originals in your gallery are not touched.</string>
+    <string name="frame_placeholder">Add pictures</string>
+    <string name="frame_placeholder_sub">Settings → Background → Photo frame pictures</string>
+
+    <string name="bt_button">Bluetooth</string>
+    <string name="bt_title">Bluetooth — speaker</string>
+    <string name="bt_power">Bluetooth on</string>
+    <string name="bt_off_info">Bluetooth is off.</string>
+    <string name="bt_no_devices">No paired devices. Pair the speaker in Android settings.</string>
+    <string name="bt_connected">connected</string>
+    <string name="bt_connect">Connect</string>
+    <string name="bt_disconnect">Disconnect</string>
+    <string name="bt_working">Please wait…</string>
+    <string name="bt_failed">Bluetooth operation failed.</string>
+    <string name="bt_unsupported">The app cannot control Bluetooth on this Android version.</string>
+
+    <string name="radio_catalog_title">Station catalogue</string>
+    <string name="radio_catalog_filter_hint">Filter names, e.g. rock</string>
+    <string name="radio_catalog_loading">Loading the Polish station catalogue…</string>
+    <string name="radio_catalog_count">Polish stations: %1$d of %2$d</string>
+    <string name="radio_catalog_more">… and %1$d more — refine the filter</string>
+    <string name="radio_catalog_world">Search the whole catalogue</string>
+    <string name="radio_catalog_world_header">Whole world</string>
+    <string name="radio_catalog_world_searching">Searching worldwide…</string>
+    <string name="radio_catalog_world_none">Nothing found worldwide.</string>
+    <string name="radio_catalog_world_hint">Type at least 3 characters to search worldwide too.</string>
+    <string name="p_support">Thanks</string>
+    <string name="p_support_sum">If DeskClock is useful to you, you can buy the author a coffee: buycoffee.to/panzaba. No pressure ;)</string>
+    <string name="support_no_browser">No browser found. Address: https://buycoffee.to/panzaba</string>
+    <string name="support_url" translatable="false">https://buycoffee.to/panzaba</string>
+</resources>

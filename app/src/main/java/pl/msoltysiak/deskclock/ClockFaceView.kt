@@ -47,6 +47,17 @@ open class ClockFaceView(context: Context) : View(context) {
     var showIcon = true
     var showWifiName = true
     var radioPlaying = false
+    /**
+     * Tekst „RDS” (♪ tytuł albo nazwa stacji). Pusty = pole daty pokazuje wyłącznie datę.
+     * Niepusty = pole daty przez 5 s pokazuje datę, potem tytuł (przewijany, gdy się nie mieści).
+     */
+    var rdsText = ""
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value.isEmpty()) rdsPhaseStart = 0L
+            invalidate()
+        }
     /** Edytor pokazuje pozycję radia także wtedy, gdy element jest wyłączony. */
     var showHiddenRadioInEditor = false
     var forecast: List<FcItem> = emptyList()
@@ -104,10 +115,16 @@ open class ClockFaceView(context: Context) : View(context) {
     private var calStart = 0L
     private var warningLast = ""
     private var warningStart = 0L
+    private var rdsShowingTitle = false
+    private var rdsPhaseStart = 0L
+    private var rdsShown = ""
 
     companion object {
         /** O ile rozmiaru czcionki skracamy odstęp po '-' stojącym przed cyfrą. */
         private const val NEGATIVE_SIGN_GAP_REDUCTION_EM = 0.10f
+        private const val RDS_DATE_MS = 5_000L
+        private const val RDS_TITLE_STATIC_MS = 5_000L
+        private const val RDS_SCROLL_PAUSE_MS = 1_500L
     }
 
     init { applyTypeface(baseTypeface) }
@@ -168,7 +185,7 @@ open class ClockFaceView(context: Context) : View(context) {
                 when (item.id) {
                     LayoutElementId.WEATHER_ICON -> drawWeatherIcon(c, r, item)
                     LayoutElementId.CLOCK -> { clockRect.set(r); drawClock(c, r, item) }
-                    LayoutElementId.DATE -> drawFittedLine(c, dateText, r, pText, textColor, item)
+                    LayoutElementId.DATE -> drawDateOrRds(c, r, item)
                     LayoutElementId.CALENDAR -> drawCalendar(c, r, item)
                     LayoutElementId.WARNING -> drawWarning(c, r, item)
                     LayoutElementId.MIN_MAX -> drawMinMax(c, r, item)
@@ -514,6 +531,77 @@ open class ClockFaceView(context: Context) : View(context) {
             pIcon.colorFilter = null
         }
         c.restore()
+    }
+
+    /** Pole daty: bez RDS zawsze data; z RDS na zmianę 5 s daty i tytuł utworu. */
+    private fun drawDateOrRds(c: Canvas, r: RectF, item: LayoutItem) {
+        val rds = rdsText
+        if (rds.isEmpty()) {
+            rdsShowingTitle = false
+            drawFittedLine(c, dateText, r, pText, textColor, item)
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (rdsPhaseStart == 0L) { rdsShowingTitle = false; rdsPhaseStart = now }
+        if (!rdsShowingTitle) {
+            val left = RDS_DATE_MS - (now - rdsPhaseStart)
+            if (left > 0L) {
+                drawFittedLine(c, dateText, r, pText, textColor, item)
+                postInvalidateDelayed(left.coerceIn(40L, RDS_DATE_MS))
+                return
+            }
+            rdsShowingTitle = true
+            rdsPhaseStart = now
+            rdsShown = rds
+        }
+        // Rozmiar jak dla daty, żeby tytuł nie „skakał” wielkością; zbyt długi tekst przewija się.
+        pText.typeface = baseTypeface
+        pText.textSize = fittedSize(dateText.ifEmpty { rdsShown }, r, pText)
+        pText.color = textColor
+        val avail = max(1f, r.width())
+        val tw = pText.measureText(rdsShown)
+        val elapsed = now - rdsPhaseStart
+        if (tw <= avail) {
+            if (elapsed >= RDS_TITLE_STATIC_MS) { switchRdsToDate(c, r, item, now); return }
+            c.save(); c.clipRect(r)
+            drawTextAtInkEdges(c, rdsShown, r, pText, item.horizontalAlign, item.verticalAlign)
+            c.restore()
+            postInvalidateDelayed((RDS_TITLE_STATIC_MS - elapsed).coerceIn(40L, RDS_TITLE_STATIC_MS))
+            return
+        }
+        val dist = tw - avail
+        val speed = max(20f, r.height() * 0.9f)
+        val scrollMs = max(1L, (dist / speed * 1000f).toLong())
+        val total = RDS_SCROLL_PAUSE_MS * 2 + scrollMs
+        if (elapsed >= total) { switchRdsToDate(c, r, item, now); return }
+        val off = when {
+            elapsed < RDS_SCROLL_PAUSE_MS -> 0f
+            elapsed < RDS_SCROLL_PAUSE_MS + scrollMs -> dist * (elapsed - RDS_SCROLL_PAUSE_MS).toFloat() / scrollMs.toFloat()
+            else -> dist
+        }
+        c.save(); c.clipRect(r)
+        pText.textAlign = Paint.Align.LEFT
+        val base = inkBaseline(r, rdsShown, pText, item.verticalAlign)
+        val bounds = textBounds(rdsShown, pText)
+        c.drawText(rdsShown, r.left - bounds.left - off, base, pText)
+        c.restore()
+        postInvalidateDelayed(40L)
+    }
+
+    private fun switchRdsToDate(c: Canvas, r: RectF, item: LayoutItem, now: Long) {
+        rdsShowingTitle = false
+        rdsPhaseStart = now
+        drawFittedLine(c, dateText, r, pText, textColor, item)
+        postInvalidateDelayed(RDS_DATE_MS)
+    }
+
+    /** Ten sam rozmiar, jaki drawFittedLine nadaje danemu tekstowi w prostokącie. */
+    private fun fittedSize(text: String, r: RectF, p: Paint): Float {
+        p.textSize = 100f
+        val fm = p.fontMetrics
+        val width100 = tightAdvance(text, p).coerceAtLeast(1f)
+        return min(r.width() * 0.92f / width100 * 100f,
+            r.height() * 0.82f / max(1f, fm.descent - fm.ascent) * 100f).coerceAtLeast(1f)
     }
 
     private fun drawFittedLine(c: Canvas, text: String, r: RectF, p: Paint, color: Int, item: LayoutItem) {

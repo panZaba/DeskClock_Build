@@ -11,7 +11,10 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.DragEvent
 import android.view.MotionEvent
@@ -20,6 +23,7 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -58,6 +62,14 @@ class RadioPanelDialog(
             task.run()
         }, "DeskClock-radio-network").apply { isDaemon = true }
     }
+    /** Osobny wątek na katalog i Bluetooth, żeby nie czekały w kolejce za ikonami stacji. */
+    private val slowExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread({
+            try { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Exception) { }
+            task.run()
+        }, "DeskClock-radio-catalog").apply { isDaemon = true }
+    }
+    private var btRefresh: (() -> Unit)? = null
     private val stations = repository.load()
     private lateinit var dialog: Dialog
     private lateinit var stationBox: LinearLayout
@@ -90,7 +102,8 @@ class RadioPanelDialog(
             textSize = 22f
             setTextColor(Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, 0, dp(54), 0)
+            setPadding(0, 0, dp(if (BluetoothAudio.supported) 170 else 54), 0)
+            maxLines = 2
         }, LinearLayout.LayoutParams(-1, -2))
         content.addView(header, LinearLayout.LayoutParams(-1, -2))
 
@@ -179,6 +192,25 @@ class RadioPanelDialog(
             addView(content, ViewGroup.LayoutParams(-1, -2))
         }
         shell.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        if (BluetoothAudio.supported) {
+            val btButton = TextView(activity).apply {
+                setText(R.string.bt_button)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(dp(12), 0, dp(12), 0)
+                isClickable = true
+                background = rounded(primaryFill, panelStroke, 1, 12)
+                setOnClickListener {
+                    resetTimeout()
+                    showBluetoothDialog()
+                }
+            }
+            shell.addView(btButton, FrameLayout.LayoutParams(-2, dp(46), Gravity.END or Gravity.TOP).apply {
+                topMargin = dp(8)
+                rightMargin = dp(62)
+            })
+        }
         shell.addView(closeButton, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.END or Gravity.TOP).apply {
             topMargin = dp(8)
             rightMargin = dp(8)
@@ -199,6 +231,8 @@ class RadioPanelDialog(
                 childDialog = null
                 handler.removeCallbacks(timeout)
                 executor.shutdownNow()
+                slowExecutor.shutdownNow()
+                btRefresh = null
                 onDismissed()
             }
         }
@@ -229,6 +263,10 @@ class RadioPanelDialog(
             reloadStations()
             refresh()
         }
+    }
+
+    fun onBluetoothChanged() {
+        if (::dialog.isInitialized && dialog.isShowing) activity.runOnUiThread { btRefresh?.invoke() }
     }
 
     fun onRemoteAddressChanged() {
@@ -477,7 +515,7 @@ class RadioPanelDialog(
         val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val catalogButton = listButton(activity.getString(R.string.radio_search_catalog))
         catalogButton.setOnClickListener {
-            nextAction = { showSearchDialog() }
+            nextAction = { showCatalogDialog() }
             holder[0]?.dismiss()
         }
         val manualButton = listButton(activity.getString(R.string.radio_add_manual))
@@ -504,78 +542,190 @@ class RadioPanelDialog(
         choice.show()
     }
 
-    private fun showSearchDialog() {
+    /**
+     * Katalog: po otwarciu lista polskich stacji, filtrowana lokalnie na każdą literę („*wpis*”).
+     * Przy 3+ znakach i krótkiej pauzie dochodzi jedno zapytanie o cały świat (zawsze najwyżej jedno naraz).
+     */
+    private fun showCatalogDialog() {
         suspendTimeout()
         val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        val query = EditText(activity).apply {
-            hint = activity.getString(R.string.radio_search_hint)
-            inputType = InputType.TYPE_CLASS_TEXT
+        val filter = EditText(activity).apply {
+            hint = activity.getString(R.string.radio_catalog_filter_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             isSingleLine = true
         }
-        styleEdit(query)
-        val search = pillButton(activity.getString(R.string.radio_search_button), primaryFill, Color.WHITE)
+        styleEdit(filter)
         val info = TextView(activity).apply {
             setTextColor(infoColor)
             textSize = 13f
             setPadding(0, dp(6), 0, dp(6))
+            setText(R.string.radio_catalog_loading)
         }
         val results = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(query, LinearLayout.LayoutParams(-1, -2))
-        root.addView(search, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
+        val worldHeader = TextView(activity).apply {
+            setText(R.string.radio_catalog_world_header)
+            setTextColor(accent)
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(10), 0, dp(4))
+            visibility = View.GONE
+        }
+        val worldInfo = TextView(activity).apply {
+            setTextColor(infoColor)
+            textSize = 13f
+            visibility = View.GONE
+        }
+        val worldResults = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val listContent = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(results, LinearLayout.LayoutParams(-1, -2))
+            addView(worldHeader, LinearLayout.LayoutParams(-1, -2))
+            addView(worldInfo, LinearLayout.LayoutParams(-1, -2))
+            addView(worldResults, LinearLayout.LayoutParams(-1, -2))
+        }
+        val worldButton = pillButton(activity.getString(R.string.radio_catalog_world), 0x33FFFFFF, Color.WHITE)
+        root.addView(filter, LinearLayout.LayoutParams(-1, -2))
         root.addView(info, LinearLayout.LayoutParams(-1, -2))
-        root.addView(ScrollView(activity).apply { addView(results) }, LinearLayout.LayoutParams(-1, dp(260)))
-        val searchDialog = styledChild(
-            title = activity.getString(R.string.radio_search_catalog),
+        root.addView(ScrollView(activity).apply { addView(listContent) }, LinearLayout.LayoutParams(-1, dp(280)))
+        root.addView(worldButton, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        val catalogDialog = styledChild(
+            title = activity.getString(R.string.radio_catalog_title),
             body = root,
             negativeText = activity.getString(R.string.close)
         )
-        childDialog = searchDialog
-        searchDialog.setOnDismissListener {
-            if (childDialog === searchDialog) childDialog = null
-            resumeTimeout()
-        }
-        search.setOnClickListener {
-            val term = query.text.toString().trim()
-            if (term.length < 2) {
-                info.setText(R.string.radio_query_too_short)
-                return@setOnClickListener
-            }
-            search.isEnabled = false
+        childDialog = catalogDialog
+
+        var catalog: List<CatalogEntry>? = null
+        var worldBusy = false
+        var worldPending: String? = null
+        var worldShown = ""
+        val renderLocal = Runnable {
+            val all = catalog ?: return@Runnable
+            val matches = RadioCatalog.filter(all, filter.text.toString())
             results.removeAllViews()
-            info.setText(R.string.radio_searching)
-            executor.execute {
-                try {
-                    val found = RadioNetwork.searchStations(term)
+            matches.take(LOCAL_LIMIT).forEach { entry -> results.addView(catalogButton(entry, catalogDialog, info), listParams()) }
+            info.text = activity.getString(R.string.radio_catalog_count, matches.size, all.size) +
+                if (matches.size > LOCAL_LIMIT) "\n" + activity.getString(R.string.radio_catalog_more, matches.size - LOCAL_LIMIT) else ""
+        }
+        lateinit var runWorld: (String) -> Unit
+        runWorld = { query ->
+            if (worldBusy) {
+                worldPending = query
+            } else {
+                worldBusy = true
+                worldHeader.visibility = View.VISIBLE
+                worldInfo.visibility = View.VISIBLE
+                worldInfo.setText(R.string.radio_catalog_world_searching)
+                slowExecutor.execute {
+                    val found = try { Result.success(RadioCatalog.searchWorld(query)) } catch (e: Exception) { Result.failure(e) }
                     runUi {
-                        if (!searchDialog.isShowing) return@runUi
-                        search.isEnabled = true
-                        info.setText(if (found.isEmpty()) R.string.radio_no_results else R.string.radio_choose_result)
-                        found.forEach { candidate ->
-                            val candidateButton = listButton(candidate.name)
-                            candidateButton.setOnClickListener {
-                                showStreamPicker(candidate, searchDialog, info)
+                        worldBusy = false
+                        if (!catalogDialog.isShowing) return@runUi
+                        if (RadioCatalog.normalize(filter.text.toString()) == RadioCatalog.normalize(query)) {
+                            worldResults.removeAllViews()
+                            val list = found.getOrNull()?.filter { it.country != "PL" }
+                            if (list == null) {
+                                worldInfo.text = activity.getString(R.string.radio_catalog_error,
+                                    found.exceptionOrNull()?.message ?: "")
+                            } else {
+                                worldShown = RadioCatalog.normalize(query)
+                                worldInfo.text = if (list.isEmpty()) activity.getString(R.string.radio_catalog_world_none) else ""
+                                list.take(WORLD_LIMIT).forEach { entry -> worldResults.addView(catalogButton(entry, catalogDialog, worldInfo), listParams()) }
                             }
-                            results.addView(candidateButton, listParams())
                         }
-                    }
-                } catch (e: Exception) {
-                    runUi {
-                        if (searchDialog.isShowing) {
-                            search.isEnabled = true
-                            info.text = activity.getString(R.string.radio_catalog_error, e.message ?: e.javaClass.simpleName)
-                        }
+                        val next = worldPending
+                        worldPending = null
+                        if (next != null && RadioCatalog.normalize(next) != worldShown) runWorld(next)
                     }
                 }
             }
         }
-        searchDialog.show()
+        val worldAuto = Runnable {
+            val q = filter.text.toString().trim()
+            if (RadioCatalog.normalize(q).length >= 3 && RadioCatalog.normalize(q) != worldShown) runWorld(q)
+        }
+        filter.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                handler.removeCallbacks(renderLocal)
+                handler.postDelayed(renderLocal, 150L)
+                handler.removeCallbacks(worldAuto)
+                if (RadioCatalog.normalize(s?.toString().orEmpty()).length < 3) {
+                    worldResults.removeAllViews()
+                    worldHeader.visibility = View.GONE
+                    worldInfo.visibility = View.GONE
+                    worldShown = ""
+                } else handler.postDelayed(worldAuto, 800L)
+            }
+        })
+        worldButton.setOnClickListener {
+            val q = filter.text.toString().trim()
+            if (RadioCatalog.normalize(q).length < 2) {
+                info.setText(R.string.radio_query_too_short)
+            } else {
+                worldShown = ""
+                runWorld(q)
+            }
+        }
+        catalogDialog.setOnDismissListener {
+            handler.removeCallbacks(renderLocal)
+            handler.removeCallbacks(worldAuto)
+            if (childDialog === catalogDialog) childDialog = null
+            resumeTimeout()
+        }
+        catalogDialog.show()
+        slowExecutor.execute {
+            val loaded = try { Result.success(RadioCatalog.polishStations(activity)) } catch (e: Exception) { Result.failure(e) }
+            runUi {
+                if (!catalogDialog.isShowing) return@runUi
+                val list = loaded.getOrNull()
+                if (list == null) {
+                    info.text = activity.getString(R.string.radio_catalog_error, loaded.exceptionOrNull()?.message ?: "")
+                    catalog = emptyList()
+                } else {
+                    catalog = list
+                    renderLocal.run()
+                }
+            }
+        }
     }
 
-    private fun showStreamPicker(candidate: RadioStation, parent: Dialog, parentInfo: TextView) {
+    private fun catalogButton(entry: CatalogEntry, parent: Dialog, info: TextView): Button {
+        val country = RadioCatalog.countryName(entry.country)
+        val label = buildString {
+            append(entry.name)
+            if (country.isNotBlank()) append("  ·  ").append(country)
+            if (entry.streams.size > 1) append("  (").append(entry.streams.size).append(")")
+        }
+        return listButton(label).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener {
+                resetTimeout()
+                if (entry.streams.size == 1) {
+                    isEnabled = false
+                    info.setText(R.string.radio_validating)
+                    validateAndAdd(RadioStation(RadioStation.stableId(entry.name, entry.streams[0]), entry.name, entry.streams[0], entry.favicon),
+                        trustedCatalogResult = true) { ok, message ->
+                        isEnabled = true
+                        if (ok) {
+                            parent.dismiss()
+                        } else {
+                            info.text = message
+                        }
+                    }
+                } else showEntryStreams(entry, parent, info)
+            }
+        }
+    }
+
+    /** Wybór jednego z kilku streamów tej samej stacji — bez dodatkowego zapytania do sieci. */
+    private fun showEntryStreams(entry: CatalogEntry, parent: Dialog, parentInfo: TextView) {
         suspendTimeout()
         val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val info = TextView(activity).apply {
-            setText(R.string.radio_loading_streams)
+            setText(R.string.radio_choose_stream)
             setTextColor(infoColor)
             textSize = 13f
             setPadding(0, 0, 0, dp(8))
@@ -584,7 +734,7 @@ class RadioPanelDialog(
         root.addView(info, LinearLayout.LayoutParams(-1, -2))
         root.addView(ScrollView(activity).apply { addView(streamsBox) }, LinearLayout.LayoutParams(-1, dp(280)))
         val streamDialog = styledChild(
-            title = activity.getString(R.string.radio_streams_title, candidate.name),
+            title = activity.getString(R.string.radio_streams_title, entry.name),
             body = root,
             negativeText = activity.getString(android.R.string.cancel)
         )
@@ -593,45 +743,115 @@ class RadioPanelDialog(
             if (childDialog === streamDialog) childDialog = parent.takeIf { it.isShowing }
             resumeTimeout()
         }
-        streamDialog.show()
-        executor.execute {
-            try {
-                val streams = RadioNetwork.searchStreams(candidate)
-                runUi {
-                    if (!streamDialog.isShowing) return@runUi
-                    streamsBox.removeAllViews()
-                    info.setText(if (streams.size > 1) R.string.radio_choose_stream else R.string.radio_one_stream)
-                    streams.forEachIndexed { index, stream ->
-                        val label = "${index + 1}. ${stream.streamUrl}"
-                        val button = listButton(label).apply { textSize = 11f }
-                        button.setOnClickListener {
-                            button.isEnabled = false
-                            info.setText(R.string.radio_validating)
-                            validateAndAdd(
-                                stream.copy(name = candidate.name, faviconUrl = candidate.faviconUrl),
-                                trustedCatalogResult = true
-                            ) { ok, message ->
-                                if (ok) {
-                                    streamDialog.dismiss()
-                                    parent.dismiss()
-                                } else {
-                                    button.isEnabled = true
-                                    info.text = message
-                                    parentInfo.text = message
-                                }
-                            }
-                        }
-                        streamsBox.addView(button, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(8) })
+        entry.streams.forEachIndexed { index, url ->
+            val button = listButton("${index + 1}. $url").apply { textSize = 11f }
+            button.setOnClickListener {
+                button.isEnabled = false
+                info.setText(R.string.radio_validating)
+                validateAndAdd(RadioStation(RadioStation.stableId(entry.name, url), entry.name, url, entry.favicon),
+                    trustedCatalogResult = true) { ok, message ->
+                    if (ok) {
+                        streamDialog.dismiss()
+                        parent.dismiss()
+                    } else {
+                        button.isEnabled = true
+                        info.text = message
+                        parentInfo.text = message
                     }
                 }
-            } catch (e: Exception) {
+            }
+            streamsBox.addView(button, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(8) })
+        }
+        streamDialog.show()
+    }
+
+    /** Bluetooth: włącz/wyłącz i wybór sparowanego głośnika (Android do 11). */
+    private fun showBluetoothDialog() {
+        suspendTimeout()
+        val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val power = CheckBox(activity).apply {
+            setText(R.string.bt_power)
+            setTextColor(Color.WHITE)
+            textSize = 16f
+        }
+        val info = TextView(activity).apply {
+            setTextColor(infoColor)
+            textSize = 13f
+            setPadding(0, dp(6), 0, dp(6))
+            setText(R.string.bt_working)
+        }
+        val devices = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(power, LinearLayout.LayoutParams(-1, -2))
+        root.addView(info, LinearLayout.LayoutParams(-1, -2))
+        root.addView(ScrollView(activity).apply { addView(devices) }, LinearLayout.LayoutParams(-1, dp(240)))
+        val btDialog = styledChild(
+            title = activity.getString(R.string.bt_title),
+            body = root,
+            negativeText = activity.getString(R.string.close)
+        )
+        childDialog = btDialog
+        var busy = false
+        var updating = false
+        lateinit var load: () -> Unit
+        fun act(work: () -> Boolean, delayMs: Long) {
+            busy = true
+            info.setText(R.string.bt_working)
+            power.isEnabled = false
+            for (i in 0 until devices.childCount) devices.getChildAt(i).isEnabled = false
+            slowExecutor.execute {
+                val ok = try { work() } catch (_: Exception) { false }
+                handler.postDelayed({
+                    busy = false
+                    if (!btDialog.isShowing) return@postDelayed
+                    if (!ok) info.setText(R.string.bt_failed)
+                    load()
+                }, delayMs)
+            }
+        }
+        load = {
+            if (!busy) slowExecutor.execute {
+                val st = BluetoothAudio.state(activity)
                 runUi {
-                    if (streamDialog.isShowing) {
-                        info.text = activity.getString(R.string.radio_catalog_error, e.message ?: e.javaClass.simpleName)
+                    if (!btDialog.isShowing || busy) return@runUi
+                    updating = true
+                    power.isChecked = st.enabled
+                    power.isEnabled = st.supported
+                    updating = false
+                    devices.removeAllViews()
+                    info.text = when {
+                        !st.supported -> activity.getString(R.string.bt_unsupported)
+                        !st.enabled -> activity.getString(R.string.bt_off_info)
+                        st.devices.isEmpty() -> activity.getString(R.string.bt_no_devices)
+                        else -> ""
+                    }
+                    st.devices.forEach { d ->
+                        val label = d.name + if (d.connected) "  ✓ " + activity.getString(R.string.bt_connected) else ""
+                        val b = listButton(label)
+                        if (d.connected) b.background = rounded(0x5539A0D0, accent, 2, 12)
+                        b.setOnClickListener {
+                            resetTimeout()
+                            if (d.connected) act({ BluetoothAudio.disconnect(activity, d.address) }, 1_500L)
+                            else act({ BluetoothAudio.connect(activity, d.address) }, 3_000L)
+                        }
+                        devices.addView(b, listParams())
                     }
                 }
             }
         }
+        power.setOnCheckedChangeListener { _, checked ->
+            if (!updating && !busy) {
+                resetTimeout()
+                act({ BluetoothAudio.setEnabled(checked) }, 3_000L)
+            }
+        }
+        btRefresh = { if (btDialog.isShowing) load() }
+        btDialog.setOnDismissListener {
+            btRefresh = null
+            if (childDialog === btDialog) childDialog = null
+            resumeTimeout()
+        }
+        btDialog.show()
+        load()
     }
 
     private fun showManualDialog() {
@@ -866,6 +1086,9 @@ class RadioPanelDialog(
 
     private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density + 0.5f).toInt()
 }
+
+private const val LOCAL_LIMIT = 60
+private const val WORLD_LIMIT = 40
 
 private class TouchAwareLinearLayout(context: Context, private val touched: () -> Unit) : LinearLayout(context) {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {

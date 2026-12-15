@@ -55,7 +55,6 @@ class SettingsFragment : PreferenceFragment(), SharedPreferences.OnSharedPrefere
     private lateinit var prefs: Prefs
 
     companion object {
-        private const val REQ_IMAGE = 7
         private const val REQ_PERM_LOC = 2
         private const val REQ_PERM_CAL = 3
     }
@@ -70,20 +69,33 @@ class SettingsFragment : PreferenceFragment(), SharedPreferences.OnSharedPrefere
         click("fx_preview") { showPreviewChooser() }
         click("diagnostics") { showDiagnostics() }
         click("cal_select") { showCalendarChooser() }
-        click("bg_image_pick") { pickImage() }
+        click("bg_frame_manage") { startActivity(Intent(activity, PhotoFrameActivity::class.java)) }
         click("layout_editor") { startActivity(Intent(activity, LayoutEditorActivity::class.java)) }
         click("check_updates") { checkUpdatesManually() }
         click("install_update") { showCachedUpdate() }
         click("user_manual") { activity?.let { RemoteDocuments.showManual(it) } }
         findPreference("remote_radio_address")?.isSelectable = true
         click("remote_radio_address") { showRemoteRadioQr() }
+        click("keys_mapping") { activity?.let { KeyBindingsDialog(it) { updateSummaries() }.show() } }
         setupTerytPreferences()
         click("about") {
             AlertDialog.Builder(activity).setTitle(R.string.p_about)
-                .setMessage(getString(R.string.about_text, BuildConfig.VERSION_NAME))
+                .setMessage(getString(R.string.about_text, BuildConfig.VERSION_NAME) + "\n\n" + getString(R.string.imgw_attribution))
                 .setPositiveButton(R.string.close, null).show()
         }
         click("sensor_info") { showDiagnostics() }
+        click("support_author") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(getString(R.string.support_url))))
+            } catch (_: Exception) {
+                Toast.makeText(activity, R.string.support_no_browser, Toast.LENGTH_LONG).show()
+            }
+        }
+        click("imgw_terms") {
+            AlertDialog.Builder(activity).setTitle(R.string.p_imgw_terms_title)
+                .setMessage(getString(R.string.imgw_attribution) + "\n\n" + getString(R.string.p_imgw_terms))
+                .setPositiveButton(R.string.close, null).show()
+        }
 
     }
 
@@ -201,7 +213,7 @@ class SettingsFragment : PreferenceFragment(), SharedPreferences.OnSharedPrefere
     private fun updateSummaries() {
         val act = activity ?: return
         listOf("date_format", "time_format", "landscape_mode", "global_font", "forecast_days", "loc_mode",
-            "fx_intensity", "bright_mode", "bg_mode", "bg_dir", "bg_fit", "icon_set", "update_channel",
+            "fx_intensity", "bright_mode", "bg_mode", "bg_dir", "bg_fit", "frame_interval", "frame_order", "icon_set", "update_channel",
             "imgw_province", "imgw_county", "imgw_municipality").forEach { k ->
             (findPreference(k) as? ListPreference)?.let { it.summary = it.entry ?: "" }
         }
@@ -216,6 +228,11 @@ class SettingsFragment : PreferenceFragment(), SharedPreferences.OnSharedPrefere
             (findPreference(k) as? EditTextPreference)?.let { it.summary = it.text ?: "" }
         }
         (findPreference("imgw_api_url") as? EditTextPreference)?.summary = prefs.imgwApiUrl
+        findPreference("keys_mapping")?.let { p ->
+            val count = KeyBindings.load(prefs).size
+            p.summary = if (count == 0) getString(R.string.keys_mapping_none) else getString(R.string.keys_mapping_count, count)
+        }
+        enable("keys_mapping", prefs.keysEnabled)
         findPreference("city_search")?.summary = String.format(Locale.US, "%s (%.3f, %.3f)", prefs.cityName, prefs.cityLat, prefs.cityLon)
         val mode = prefs.locMode
         enable("city_search", mode == "city")
@@ -259,14 +276,16 @@ class SettingsFragment : PreferenceFragment(), SharedPreferences.OnSharedPrefere
         enable("bg_dir", bg == "gradient")
         enable("day_intensity", bg == "daycycle")
         val img = bg == "image"
-        enable("bg_image_pick", true)
+        val frameCount = PhotoFrame.count(act)
+        enable("bg_frame_manage", true)
+        enable("frame_interval", img && frameCount > 1)
+        enable("frame_order", img && frameCount > 1)
         enable("bg_fit", img)
         enable("bg_image_dim", img)
         enable("bg_image_gradient", img)
         enable("bg_image_blur", img)
-        findPreference("bg_image_pick")?.summary = getString(
-            if (BackgroundView.imageFile(act).exists()) R.string.p_bg_pick_sum_ok else R.string.p_bg_pick_sum_none
-        )
+        findPreference("bg_frame_manage")?.summary = if (frameCount > 0)
+            getString(R.string.p_frame_count, frameCount) else getString(R.string.p_frame_empty)
 
         // ikona / obrys
         enable("outline_color", (prefs.outlineWidth) > 0)
@@ -482,37 +501,6 @@ class SettingsFragment : PreferenceFragment(), SharedPreferences.OnSharedPrefere
                         updateSummaries()
                     }
                     .setNegativeButton(android.R.string.cancel, null).show()
-            }
-        }.start()
-    }
-
-    // ---------------------------------------------------------------- obraz tła
-    private fun pickImage() {
-        val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-        try {
-            startActivityForResult(Intent.createChooser(i, getString(R.string.p_bg_pick)), REQ_IMAGE)
-        } catch (e: Exception) {
-            Toast.makeText(activity, R.string.img_error, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_IMAGE || resultCode != Activity.RESULT_OK) return
-        val uri = data?.data ?: return
-        val act = activity ?: return
-        Thread {
-            val ok = BackgroundView.importImage(act, uri)
-            act.runOnUiThread {
-                if (ok) {
-                    prefs.sp.edit().putLong("bg_image_ver", System.currentTimeMillis()).apply()
-                    if (isAdded) (findPreference("bg_mode") as? ListPreference)?.value = "image"
-                    Toast.makeText(act, R.string.img_saved, Toast.LENGTH_SHORT).show()
-                    Diag.log("Zapisano obraz tła")
-                } else {
-                    Toast.makeText(act, R.string.img_error, Toast.LENGTH_LONG).show()
-                }
-                if (isAdded) updateSummaries()
             }
         }.start()
     }

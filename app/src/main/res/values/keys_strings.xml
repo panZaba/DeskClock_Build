@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- RDS: track title in the date field -->
+    <string name="p_rds">RDS – track title in the date field</string>
+    <string name="p_rds_sum">While the radio is playing, the date field alternates: 5 s date, then ♪ track title (scrolled when long). Without a title, the station name is shown.</string>
+
+    <!-- Keyboard / remote -->
+    <string name="screen_keys">Keyboard and remote</string>
+    <string name="screen_keys_sum">Control the radio and the clock with a keyboard, presenter or remote</string>
+    <string name="p_keys_enabled">Keyboard and remote control</string>
+    <string name="p_keys_enabled_sum">Assigned keys are handled by DeskClock; other keys work as usual</string>
+    <string name="keys_mapping">Assign keys</string>
+    <string name="keys_mapping_none">No keys assigned</string>
+    <string name="keys_mapping_count">Assigned keys: %1$d</string>
+    <string name="keys_mapping_hint">Tap an action and press the key on the keyboard or remote. A short press and a hold (at least 0.6 s) are separate keys.</string>
+    <string name="p_keys_info">Good to know</string>
+    <string name="p_keys_info_sum">Keys work only while the DeskClock main screen (also with the photo frame) is visible. Turning Bluetooth off also disconnects a Bluetooth remote or keyboard – it can then be turned back on only from the screen or the web page.</string>
+    <string name="keys_unassigned">not assigned</string>
+    <string name="keys_assign_another">Assign another key</string>
+    <string name="keys_clear">Remove assignments</string>
+    <string name="keys_press_now">Press the key now…\n(short press or hold)</string>
+    <string name="keys_detected">Key: %1$s\nrelease it to save</string>
+    <string name="keys_detected_long">Key: %1$s – hold\nrelease it to save</string>
+    <string name="keys_long_suffix">%1$s (hold)</string>
+    <string name="keys_conflict">This key is assigned to „%1$s”. Assign it to „%2$s” instead?</string>
+    <string name="keys_replace">Replace</string>
+
+    <string name="key_action_vol_up">Volume up</string>
+    <string name="key_action_vol_down">Volume down</string>
+    <string name="key_action_station_next">Next station</string>
+    <string name="key_action_station_prev">Previous station</string>
+    <string name="key_action_radio_toggle">Radio on / off</string>
+    <string name="key_action_bt_toggle">Bluetooth on / off</string>
+    <string name="key_action_favorite">Favourite station %1$d</string>
+    <string name="key_action_photo_next">Photo frame – next photo</string>
+    <string name="key_action_sleep">Radio sleep timer (30 / 60 / 90 min / off)</string>
+    <string name="key_action_refresh">Refresh (restart refresh cycle)</string>
+</resources>
