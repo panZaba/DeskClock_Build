@@ -1,6 +1,23 @@
 # DeskClock — co nowego
 
-## 4.1.x — bieżąca paczka
+## 4.3.x — RDS, klawiatura i pilot
+
+- **RDS — tytuł utworu w polu daty.** Gdy gra radio, pole daty pokazuje na zmianę: 5 sekund datę, potem ♪ tytuł utworu. Długi tytuł przewija się jak tekst kalendarza. Gdy stacja nie podaje tytułu, widać jej nazwę. Włączysz i wyłączysz to w **Ustawienia → Wygląd → RDS** oraz przyciskiem **RDS** na stronie WWW. Po wyłączeniu w polu daty jest zawsze sama data.
+- **Obsługa klawiatury i pilota** (Bluetooth, USB, prezenter). Nowa sekcja **Ustawienia → Klawiatura i pilot**: włącznik i przypisywanie klawiszy przez ich naciśnięcie. Krótkie naciśnięcie i przytrzymanie (od 0,6 s) to osobne klawisze, więc 4-przyciskowy prezenter obsłuży 8 akcji.
+- Akcje: głośniej/ciszej (co 5%), następna/poprzednia stacja, radio włącz/wyłącz (włącza ostatnio graną stację), Bluetooth włącz/wyłącz, ulubione stacje 1–9 (pozycje 1–9 z listy stacji), ramka — następne zdjęcie, wyłącznik czasowy radia 30 → 60 → 90 min → wył., odświeżenie (zerowanie cyklu odświeżania).
+- **Duży komunikat na ekranie** po każdym poleceniu z klawiatury: ikona i krótki tekst (np. głośnik „+ 45”, radio „>>”, serce „3”, zegarek „60”), widoczny przez sekundę i czytelny z kilku metrów.
+- **Nowe przyciski na stronie WWW:** **Sleep**, **Refresh**, **Zdjęcie >>** (aktywny tylko w trybie ramki) i **RDS ON/OFF**.
+
+## 4.2.x — ramka na zdjęcia, Bluetooth, nowy katalog stacji
+
+- **Cyfrowa ramka na zdjęcia.** Tło „Zdjęcia (ramka)” pokazuje zbiór zdjęć zamiast jednego obrazu. Zdjęcia dodasz kilka naraz, usuniesz zaznaczone, ustawisz zmianę co 3, 5, 10, 15 lub 30 minut i kolejność: wg nazwy, wg daty zdjęcia (EXIF) albo losowo. Dotychczasowe zdjęcie tła trafiło do zbioru automatycznie. Zdjęcia z telefonu nie są już obrócone.
+- **Bluetooth w panelu radia i na stronie WWW** (Android do 11, np. tablet z Androidem 7): włączanie/wyłączanie Bluetooth i wybór sparowanego głośnika.
+- **Nowy katalog stacji.** „Z katalogu” od razu pokazuje listę polskich stacji, a każda litera filtruje ją po fragmencie nazwy („rock” znajdzie i „Radio Rock”, i „Rock Radio”). Od 3 znaków dochodzą wyniki z całego świata; jest też przycisk **Szukaj w całym katalogu**.
+- **Usuwanie stacji ze strony WWW** — przycisk **×** przy stacji.
+- Na górze Ustawień pojawiła się pozycja **Podziękowania** z linkiem do buycoffee.to — całkowicie dobrowolnie.
+- Pełna informacja o źródle danych IMGW-PIB w szczegółach ostrzeżenia, w Ustawieniach → Ostrzeżenia IMGW i w „O aplikacji”.
+
+## 4.1.x — poprzednia paczka
 
 - Panel radia przewija teraz całą zawartość razem z nagłówkiem; przycisk ✕ pozostaje nieruchomy.
 - Stacje można układać metodą przeciągnij i upuść w aplikacji oraz przeciąganiem lub przyciskami ↑/↓ w panelu WWW. Oba interfejsy używają jednej kolejności.

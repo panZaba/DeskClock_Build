@@ -1,0 +1,25 @@
+DeskClock — RDS + klawiatura/pilot: pliki do nadpisania (ścieżki względem katalogu głównego repo)
+
+ZMIENIONE (13):
+README.md
+docs/MANUAL_PL.md
+docs/WHATS_NEW_PL.md
+app/src/main/res/xml/preferences.xml
+app/src/main/java/pl/msoltysiak/deskclock/BackgroundView.kt
+app/src/main/java/pl/msoltysiak/deskclock/ClockFaceView.kt
+app/src/main/java/pl/msoltysiak/deskclock/MainActivity.kt
+app/src/main/java/pl/msoltysiak/deskclock/Prefs.kt
+app/src/main/java/pl/msoltysiak/deskclock/RadioController.kt
+app/src/main/java/pl/msoltysiak/deskclock/RemoteRadioControl.kt
+app/src/main/java/pl/msoltysiak/deskclock/RemoteRadioPage.kt
+app/src/main/java/pl/msoltysiak/deskclock/RemoteRadioServer.kt
+app/src/main/java/pl/msoltysiak/deskclock/SettingsActivity.kt
+
+NOWE (4):
+app/src/main/java/pl/msoltysiak/deskclock/KeyBindings.kt
+app/src/main/java/pl/msoltysiak/deskclock/OsdView.kt
+app/src/main/res/values/keys_strings.xml
+app/src/main/res/values-pl/keys_strings.xml
+
+Pozostałe pliki bez zmian. Nie trzeba niczego usuwać.
+docs/MANUAL_PL.md i docs/WHATS_NEW_PL.md skopiuj też do repo DeskClock-releases (stamtąd aplikacja je pobiera).
