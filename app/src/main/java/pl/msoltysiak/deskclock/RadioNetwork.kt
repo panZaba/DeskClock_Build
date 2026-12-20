@@ -265,14 +265,16 @@ object RadioTls {
         }
     }
 
-    fun socketFactory(): SSLSocketFactory? = legacyFactory
+    /** Stare Androidy: wspólne zaufanie aplikacji (z dołączonymi certyfikatami głównymi). */
+    fun socketFactory(): SSLSocketFactory? = AppTls.legacyFactory() ?: legacyFactory
 
     /** ExoPlayer 2.x używa HttpURLConnection, więc na API 19 włączamy TLS 1.2 procesowo. */
     fun installForLegacyIfNeeded() {
         if (Build.VERSION.SDK_INT >= 21 || installed) return
         synchronized(this) {
             if (installed) return
-            legacyFactory?.let { HttpsURLConnection.setDefaultSSLSocketFactory(it) }
+            // AppTls.install (App.onCreate) ustawia już fabrykę domyślną; to tylko zapas.
+            if (AppTls.legacyFactory() == null) legacyFactory?.let { HttpsURLConnection.setDefaultSSLSocketFactory(it) }
             installed = true
         }
     }

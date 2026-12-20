@@ -2,6 +2,8 @@ package pl.msoltysiak.deskclock
 
 import android.app.Activity
 import android.content.Context
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.Equalizer
 import android.os.Handler
 import android.os.Looper
 import com.google.android.exoplayer2.C
@@ -43,6 +45,10 @@ class RadioController(
         stop()
     }
 
+    /** Korektor (EQ) podpięty pod sesję audio bieżącego odtwarzacza; null = brak lub nieobsługiwany. */
+    private var equalizer: Equalizer? = null
+    private var equalizerSession = C.AUDIO_SESSION_ID_UNSET
+
     init {
         RadioTls.installForLegacyIfNeeded()
         publish()
@@ -56,6 +62,10 @@ class RadioController(
             setAudioAttributes(attributes, true)
             volume = savedVolume()
             addListener(object : Player.Listener {
+                override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                    if (!released) attachEqualizer(audioSessionId)
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (released || station == null) return
                     when (playbackState) {
@@ -122,6 +132,7 @@ class RadioController(
         try {
             releasePlayer()
             val activePlayer = createPlayer().also { player = it }
+            attachEqualizer(activePlayer.audioSessionId)
             activePlayer.setMediaItem(MediaItem.fromUri(station.streamUrl))
             activePlayer.prepare()
             activePlayer.playWhenReady = true
@@ -209,6 +220,7 @@ class RadioController(
         try {
             releasePlayer()
             val activePlayer = createPlayer().also { player = it }
+            attachEqualizer(activePlayer.audioSessionId)
             activePlayer.setMediaItem(MediaItem.fromUri(current.streamUrl))
             activePlayer.prepare()
             activePlayer.playWhenReady = true
@@ -235,7 +247,88 @@ class RadioController(
         1f
     }
 
+    // ------------------------------------------------------------------ korektor (EQ)
+    /** Tryb: off, bass1, bass2, bass3, speech. Bass i Mowa wykluczają się nawzajem. */
+    fun eqMode(): String = try {
+        prefs.getString(EQ_KEY, EQ_OFF)?.takeIf { it in EQ_MODES } ?: EQ_OFF
+    } catch (_: ClassCastException) { EQ_OFF }
+
+    /** Poziom basu 0–3 (0 także przy włączonej Mowie). */
+    fun bassLevel(): Int = when (eqMode()) { EQ_BASS1 -> 1; EQ_BASS2 -> 2; EQ_BASS3 -> 3; else -> 0 }
+    fun speechOn(): Boolean = eqMode() == EQ_SPEECH
+
+    /** Bass 0 → +1 → +2 → +3 → 0. Włączenie basu wyłącza Mowę. */
+    fun cycleBass(): Int {
+        val next = when (eqMode()) { EQ_BASS1 -> EQ_BASS2; EQ_BASS2 -> EQ_BASS3; EQ_BASS3 -> EQ_OFF; else -> EQ_BASS1 }
+        setEqMode(next)
+        return bassLevel()
+    }
+
+    /** Mowa ON/OFF. Włączenie Mowy zeruje bas. */
+    fun toggleSpeech(): Boolean {
+        setEqMode(if (speechOn()) EQ_OFF else EQ_SPEECH)
+        return speechOn()
+    }
+
+    private fun setEqMode(mode: String) {
+        if (released) return
+        prefs.edit().putString(EQ_KEY, mode).apply()
+        applyEqualizer()
+        Diag.log("Korektor: $mode")
+        publish()
+    }
+
+    /** Czy urządzenie ma systemowy korektor (sprawdzane bez odtwarzania). */
+    fun eqSupported(): Boolean = equalizerAvailable
+
+    private fun attachEqualizer(sessionId: Int) {
+        if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == equalizerSession && equalizer != null) {
+            if (sessionId != C.AUDIO_SESSION_ID_UNSET) applyEqualizer()
+            return
+        }
+        releaseEqualizer()
+        if (!equalizerAvailable) return
+        try {
+            equalizer = Equalizer(0, sessionId)
+            equalizerSession = sessionId
+            applyEqualizer()
+        } catch (e: Throwable) {
+            Diag.log("Korektor niedostępny: ${e.javaClass.simpleName}: ${e.message}")
+            releaseEqualizer()
+        }
+    }
+
+    private fun applyEqualizer() {
+        val eq = equalizer ?: return
+        try {
+            val mode = eqMode()
+            if (mode == EQ_OFF) {
+                eq.enabled = false
+                return
+            }
+            val curve = EQ_CURVES[mode] ?: return
+            val range = eq.bandLevelRange
+            val minLevel = range[0].toInt()
+            val maxLevel = range[1].toInt()
+            for (band in 0 until eq.numberOfBands.toInt()) {
+                val hz = eq.getCenterFreq(band.toShort()) / 1000.0
+                val millibels = (gainDbAt(curve, hz) * 100.0).toInt().coerceIn(minLevel, maxLevel)
+                eq.setBandLevel(band.toShort(), millibels.toShort())
+            }
+            eq.enabled = true
+        } catch (e: Throwable) {
+            Diag.log("Korektor — błąd ustawienia: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    private fun releaseEqualizer() {
+        try { equalizer?.release() } catch (_: Throwable) { }
+        equalizer = null
+        equalizerSession = C.AUDIO_SESSION_ID_UNSET
+    }
+
     private fun releasePlayer() {
+        releaseEqualizer()
         val old = player ?: return
         player = null
         try {
@@ -250,6 +343,46 @@ class RadioController(
     companion object {
         private const val VOLUME_KEY = "radio_volume"
         private const val LAST_STATION_KEY = "radio_last_station"
+        private const val EQ_KEY = "radio_eq"
+        const val EQ_OFF = "off"
+        const val EQ_BASS1 = "bass1"
+        const val EQ_BASS2 = "bass2"
+        const val EQ_BASS3 = "bass3"
+        const val EQ_SPEECH = "speech"
+        private val EQ_MODES = setOf(EQ_OFF, EQ_BASS1, EQ_BASS2, EQ_BASS3, EQ_SPEECH)
+
+        /**
+         * Krzywe korektora w dB dla częstotliwości 60 / 230 / 910 / 3600 / 14000 Hz.
+         * Pasma urządzenia dostają wartość interpolowaną (skala logarytmiczna) i przyciętą do jego zakresu.
+         */
+        private val EQ_POINTS_HZ = doubleArrayOf(60.0, 230.0, 910.0, 3600.0, 14000.0)
+        private val EQ_CURVES = mapOf(
+            EQ_BASS1 to doubleArrayOf(3.0, 1.5, 0.0, 0.0, 0.0),
+            EQ_BASS2 to doubleArrayOf(6.0, 3.0, 0.0, 0.0, 0.0),
+            EQ_BASS3 to doubleArrayOf(9.0, 4.5, 0.0, 0.0, 0.0),
+            EQ_SPEECH to doubleArrayOf(-6.0, -2.0, 2.0, 4.0, -1.0)
+        )
+
+        private fun gainDbAt(curve: DoubleArray, hz: Double): Double {
+            if (hz <= EQ_POINTS_HZ.first()) return curve.first()
+            if (hz >= EQ_POINTS_HZ.last()) return curve.last()
+            for (i in 0 until EQ_POINTS_HZ.size - 1) {
+                val a = EQ_POINTS_HZ[i]
+                val b = EQ_POINTS_HZ[i + 1]
+                if (hz <= b) {
+                    val t = (Math.log(hz) - Math.log(a)) / (Math.log(b) - Math.log(a))
+                    return curve[i] + (curve[i + 1] - curve[i]) * t
+                }
+            }
+            return 0.0
+        }
+
+        /** Systemowy korektor jest dostępny (bez tworzenia efektu). */
+        private val equalizerAvailable: Boolean by lazy {
+            try {
+                AudioEffect.queryEffects().orEmpty().any { it.type == AudioEffect.EFFECT_TYPE_EQUALIZER }
+            } catch (_: Throwable) { false }
+        }
 
         /** Usuwa znaki sterujące i nadmiarowe odstępy; ogranicza długość do rozsądnej. */
         fun cleanTitle(raw: String?): String = raw.orEmpty()
@@ -444,8 +577,69 @@ class RadioCoordinator(
             volumePercent = controller.volumePercent(),
             sleepMinutes = controller.currentSleepMinutes(),
             rdsEnabled = prefs.rdsEnabled,
-            photoFrame = hooks.isPhotoFrame()
+            photoFrame = hooks.isPhotoFrame(),
+            eqSupported = controller.eqSupported(),
+            bassLevel = controller.bassLevel(),
+            speechOn = controller.speechOn(),
+            appVersion = BuildConfig.VERSION_NAME,
+            updateChannel = UpdateManager.channel(activity),
+            updateAvailable = UpdateManager.cachedUpdate(activity)?.versionName,
+            updateStatus = updateStatus,
+            updateBusy = updateBusy
         )
+    }
+
+    // ------------------------------------------------------------ korektor z WWW
+    override fun eqCycleBass(): Int? = onMain { if (controller.eqSupported()) controller.cycleBass() else null }
+    override fun eqToggleSpeech(): Boolean? = onMain { if (controller.eqSupported()) controller.toggleSpeech() else null }
+
+    // ------------------------------------------------------------ aktualizacja z WWW
+    @Volatile private var updateStatus = ""
+    @Volatile private var updateBusy = false
+
+    override fun updateCheck() {
+        onMain {
+            if (!updateBusy) {
+                updateBusy = true
+                updateStatus = activity.getString(R.string.web_update_checking)
+                UpdateManager.check(activity) { result ->
+                    updateBusy = false
+                    updateStatus = when (result) {
+                        is UpdateCheckResult.Available -> activity.getString(R.string.web_update_available, result.info.versionName)
+                        UpdateCheckResult.UpToDate -> activity.getString(R.string.web_update_up_to_date)
+                        UpdateCheckResult.Skipped -> ""
+                        is UpdateCheckResult.Error -> activity.getString(R.string.web_update_error, result.message)
+                    }
+                }
+            }
+            Unit
+        }
+    }
+
+    override fun updateInstall(): String? = onMain {
+        val info = UpdateManager.cachedUpdate(activity)
+        when {
+            updateBusy -> activity.getString(R.string.web_update_busy)
+            info == null -> activity.getString(R.string.web_update_none)
+            !UpdateManager.installationAllowed(activity) -> activity.getString(R.string.web_update_not_allowed)
+            else -> {
+                updateBusy = true
+                updateStatus = activity.getString(R.string.web_update_downloading, 0)
+                Diag.log("Aktualizacja z WWW: ${info.versionName}")
+                UpdateManager.downloadAndInstall(activity, info, { percent ->
+                    if (percent >= 100) {
+                        updateBusy = false
+                        updateStatus = activity.getString(R.string.web_update_confirm_on_tablet)
+                    } else if (percent >= 0) {
+                        updateStatus = activity.getString(R.string.web_update_downloading, percent)
+                    }
+                }, { error ->
+                    updateBusy = false
+                    updateStatus = activity.getString(R.string.web_update_error, error)
+                })
+                null
+            }
+        }
     }
 
     override fun cycleSleep(): Int? = onMain { controller.cycleSleep() }

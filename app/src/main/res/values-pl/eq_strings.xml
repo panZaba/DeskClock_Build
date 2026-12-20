@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Korektor -->
+    <string name="eq_bass_zero">Bass 0</string>
+    <string name="eq_bass_plus">Bass +%1$d</string>
+    <string name="eq_speech_on">Mowa: ON</string>
+    <string name="eq_speech_off">Mowa: OFF</string>
+    <string name="eq_unsupported">To urządzenie nie obsługuje korektora.</string>
+
+    <!-- Link do strony projektu -->
+    <string name="project_link_label">DeskClock · pomoc, nowości i kontakt z autorem →</string>
+    <string name="project_link_no_browser">Brak przeglądarki. Adres strony: %1$s</string>
+
+    <!-- Aktualizacja ze strony WWW -->
+    <string name="web_update_checking">Sprawdzanie aktualizacji…</string>
+    <string name="web_update_available">Dostępna aktualizacja: %1$s</string>
+    <string name="web_update_up_to_date">Masz najnowszą wersję.</string>
+    <string name="web_update_error">Błąd: %1$s</string>
+    <string name="web_update_busy">Chwila, poprzednia operacja jeszcze trwa.</string>
+    <string name="web_update_none">Brak aktualizacji. Najpierw sprawdź aktualizację.</string>
+    <string name="web_update_not_allowed">Tablet nie pozwala DeskClockowi instalować aplikacji. Zezwól na to w ustawieniach Androida (Instalowanie nieznanych aplikacji / Nieznane źródła).</string>
+    <string name="web_update_downloading">Pobieranie: %1$d%%</string>
+    <string name="web_update_confirm_on_tablet">Pobrano. Potwierdź instalację na ekranie tabletu.</string>
+</resources>

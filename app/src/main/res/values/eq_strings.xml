@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Equalizer -->
+    <string name="eq_bass_zero">Bass 0</string>
+    <string name="eq_bass_plus">Bass +%1$d</string>
+    <string name="eq_speech_on">Speech: ON</string>
+    <string name="eq_speech_off">Speech: OFF</string>
+    <string name="eq_unsupported">This device does not support the equalizer.</string>
+
+    <!-- Project page link -->
+    <string name="project_url" translatable="false">https://panzaba.github.io/DeskClock-releases/</string>
+    <string name="project_link_label">DeskClock · help, news and contact with the author →</string>
+    <string name="project_link_no_browser">No web browser found. Address: %1$s</string>
+
+    <!-- Update from the web page -->
+    <string name="web_update_checking">Checking for updates…</string>
+    <string name="web_update_available">Update available: %1$s</string>
+    <string name="web_update_up_to_date">You have the latest version.</string>
+    <string name="web_update_error">Error: %1$s</string>
+    <string name="web_update_busy">Please wait, the previous operation is still running.</string>
+    <string name="web_update_none">No update found. Check for updates first.</string>
+    <string name="web_update_not_allowed">The tablet does not allow installing apps from DeskClock. Allow it in Android settings (Install unknown apps / Unknown sources).</string>
+    <string name="web_update_downloading">Downloading: %1$d%%</string>
+    <string name="web_update_confirm_on_tablet">Downloaded. Confirm the installation on the tablet screen.</string>
+</resources>

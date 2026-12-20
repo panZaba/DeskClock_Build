@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.ClipData
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -78,6 +80,8 @@ class RadioPanelDialog(
     private lateinit var remoteQrImage: ImageView
     private lateinit var stopButton: Button
     private lateinit var volumeSeek: SeekBar
+    private lateinit var bassButton: Button
+    private lateinit var speechButton: Button
     private var childDialog: Dialog? = null
     private var renderedQrAddress: String? = null
     private var timeoutPauseDepth = 0
@@ -176,6 +180,40 @@ class RadioPanelDialog(
         volumeRow.addView(volumeSeek, LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(volumeRow, LinearLayout.LayoutParams(-1, -2))
 
+        // Korektor: Bass 0 → +3 i Mowa ON/OFF (wykluczają się nawzajem).
+        val eqRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(10))
+        }
+        bassButton = pillButton("", 0x26FFFFFF, Color.WHITE).apply {
+            textSize = 15f
+            setOnClickListener {
+                controller.cycleBass()
+                resetTimeout()
+                refreshEq()
+            }
+        }
+        speechButton = pillButton("", 0x26FFFFFF, Color.WHITE).apply {
+            textSize = 15f
+            setOnClickListener {
+                controller.toggleSpeech()
+                resetTimeout()
+                refreshEq()
+            }
+        }
+        eqRow.addView(bassButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(8) })
+        eqRow.addView(speechButton, LinearLayout.LayoutParams(0, dp(46), 1f))
+        content.addView(eqRow, LinearLayout.LayoutParams(-1, -2))
+        if (!controller.eqSupported()) {
+            content.addView(TextView(activity).apply {
+                setText(R.string.eq_unsupported)
+                textSize = 13f
+                setTextColor(infoColor)
+                setPadding(0, 0, 0, dp(8))
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        refreshEq()
+
         stopButton = pillButton(activity.getString(R.string.radio_stop), dangerFill, Color.WHITE).apply {
             textSize = 18f
             setOnClickListener {
@@ -185,6 +223,18 @@ class RadioPanelDialog(
             }
         }
         content.addView(stopButton, LinearLayout.LayoutParams(-1, dp(54)))
+
+        content.addView(TextView(activity).apply {
+            setText(R.string.project_link_label)
+            textSize = 14f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(4))
+            setOnClickListener {
+                resetTimeout()
+                openProjectPage()
+            }
+        }, LinearLayout.LayoutParams(-1, -2))
 
         val scroll = ScrollView(activity).apply {
             isFillViewport = true
@@ -290,7 +340,32 @@ class RadioPanelDialog(
             volumeSeek.progress = controller.volumePercent()
         }
         updateRemoteAddress()
+        refreshEq()
         stopButton.visibility = if (controller.isActive()) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshEq() {
+        if (!::bassButton.isInitialized) return
+        val supported = controller.eqSupported()
+        val bass = controller.bassLevel()
+        val speech = controller.speechOn()
+        bassButton.text = if (bass > 0) activity.getString(R.string.eq_bass_plus, bass) else activity.getString(R.string.eq_bass_zero)
+        speechButton.text = activity.getString(if (speech) R.string.eq_speech_on else R.string.eq_speech_off)
+        bassButton.background = rounded(if (bass > 0) primaryFill else 0x26FFFFFF, panelStroke, 1, 14)
+        speechButton.background = rounded(if (speech) primaryFill else 0x26FFFFFF, panelStroke, 1, 14)
+        bassButton.isEnabled = supported
+        speechButton.isEnabled = supported
+        bassButton.alpha = if (supported) 1f else 0.45f
+        speechButton.alpha = if (supported) 1f else 0.45f
+    }
+
+    private fun openProjectPage() {
+        val url = activity.getString(R.string.project_url)
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            Toast.makeText(activity, activity.getString(R.string.project_link_no_browser, url), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateRemoteAddress() {

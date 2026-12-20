@@ -18,7 +18,15 @@ data class RemoteRadioSnapshot(
     val volumePercent: Int,
     val sleepMinutes: Int = 0,
     val rdsEnabled: Boolean = false,
-    val photoFrame: Boolean = false
+    val photoFrame: Boolean = false,
+    val eqSupported: Boolean = false,
+    val bassLevel: Int = 0,
+    val speechOn: Boolean = false,
+    val appVersion: String = "",
+    val updateChannel: String = "",
+    val updateAvailable: String? = null,
+    val updateStatus: String = "",
+    val updateBusy: Boolean = false
 )
 
 /** Wąski interfejs serwera. Implementacja pilnuje wątku głównego dla RadioController. */
@@ -41,6 +49,14 @@ interface RemoteRadioControl {
     /** Następne zdjęcie; false, gdy ekran nie jest w trybie ramki na zdjęcia. */
     fun nextPhoto(): Boolean
     fun setRds(on: Boolean)
+    /** Bass 0 → +1 → +2 → +3 → 0; null, gdy urządzenie nie ma korektora. */
+    fun eqCycleBass(): Int?
+    /** Mowa ON/OFF; null, gdy urządzenie nie ma korektora. */
+    fun eqToggleSpeech(): Boolean?
+    /** Sprawdza aktualizację w tle; wynik trafia do snapshot().updateStatus. */
+    fun updateCheck()
+    /** Pobiera i otwiera instalację na tablecie. Zwraca opis błędu albo null. */
+    fun updateInstall(): String?
 }
 
 /** Adres bieżącego Wi-Fi/Ethernetu oraz kontrola nagłówków Host/Origin bez DNS. */

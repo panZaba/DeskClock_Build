@@ -11,6 +11,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Diag.init(this)
+        AppTls.install(this)
         try {
             PreferenceManager.setDefaultValues(this, R.xml.preferences, false)
         } catch (e: Exception) {

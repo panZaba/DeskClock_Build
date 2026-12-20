@@ -28,12 +28,14 @@ Aplikacja ma dwa kanały aktualizacji: stabilny i beta. Sprawdza, czy jest nowa 
 - cyfrowa ramka na zdjęcia (zbiór zdjęć zmieniany co 3–30 minut)
 - radio internetowe z katalogiem stacji, sterowane z telefonu przez przeglądarkę (adres `IP:port`, kod QR), z wyborem głośnika Bluetooth (Android do 11)
 - RDS: tytuł aktualnego utworu w polu daty (z metadanych strumienia)
+- korektor dźwięku radia: Bass 0–+3 i Mowa (w panelu radia i na stronie WWW)
+- aktualizacja uruchamiana ze strony WWW (instalację potwierdza się na tablecie)
 - obsługa klawiatury, prezentera i pilota (Bluetooth/USB): przypisywanie klawiszy, osobne akcje dla krótkiego naciśnięcia i przytrzymania, duży komunikat na ekranie; wyłącznik czasowy radia
 - edytor układu WYSIWYG: przesuwanie i skalowanie pól na ekranie, automatyczna kopia poprzedniego układu przy każdym zapisie
 - eksport i import układu, osobno dla proporcji ekranu 4:3, 20:9 i innych
 - instrukcja przy pierwszym uruchomieniu i okno „Co nowego" po każdej aktualizacji
 
-Minimalna wersja Androida: 4.4 (API 19). Najlepiej sprawdzone na Androidzie 7.1.2 (tablet) i na nowszych (telefon).
+Minimalna wersja Androida: 4.4 (API 19). Najlepiej sprawdzone na Androidzie 7.1.2 (tablet) i na nowszych (telefon). Na Androidach starszych niż 7.1.1 aplikacja dołącza brakujące certyfikaty główne (m.in. Let's Encrypt), żeby katalog stacji i strumienie HTTPS działały.
 
 ## Uprawnienia
 
@@ -45,6 +47,7 @@ Minimalna wersja Androida: 4.4 (API 19). Najlepiej sprawdzone na Androidzie 7.1.
 | Kalendarz (odczyt), ustawienia synchronizacji | wydarzenia na ekranie, odświeżenie synchronizacji |
 | Instalowanie aplikacji | aktualizacje OTA, po kliknięciu użytkownika |
 | Autostart | powrót zegara po restarcie urządzenia |
+| Ustawienia dźwięku | korektor radia (Bass/Mowa), tylko dla dźwięku DeskClocka |
 | Blokada usypiania | stabilne Wi-Fi podczas grania radia |
 | Bluetooth | diagnostyka oraz — na Androidzie do 11 — włączanie/wyłączanie Bluetooth i łączenie sparowanego głośnika z panelu radia lub strony WWW |
 
@@ -52,7 +55,7 @@ Aplikacja nie prosi o dostęp do mikrofonu, aparatu, kontaktów ani zdjęć. Zdj
 
 ## Sterowanie radiem przez WWW
 
-Gdy opcja jest włączona, aplikacja udostępnia w sieci lokalnej prostą stronę sterowania radiem (także wyłącznik czasowy, odświeżenie, następne zdjęcie ramki i RDS). **Strona nie ma PIN-u**, więc każdy w tej samej sieci Wi-Fi może zmienić lub usunąć stację oraz przełączyć Bluetooth tabletu. Opcję wyłączysz w ustawieniach („Sterowanie radiem z sieci"). Nie używaj jej w sieciach, którym nie ufasz.
+Gdy opcja jest włączona, aplikacja udostępnia w sieci lokalnej prostą stronę sterowania radiem (także wyłącznik czasowy, odświeżenie, następne zdjęcie ramki, RDS, korektor i aktualizacja aplikacji). **Strona nie ma PIN-u**, więc każdy w tej samej sieci Wi-Fi może zmienić lub usunąć stację oraz przełączyć Bluetooth tabletu. Opcję wyłączysz w ustawieniach („Sterowanie radiem z sieci"). Nie używaj jej w sieciach, którym nie ufasz.
 
 ## Źródła danych
 

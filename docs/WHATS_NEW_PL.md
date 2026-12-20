@@ -1,5 +1,12 @@
 # DeskClock — co nowego
 
+## 4.4.x — korektor, aktualizacja z WWW, starsze Androidy
+
+- **Korektor dźwięku radia.** Pod głośnością (w panelu radia i na stronie WWW) są dwa przyciski: **Bass** (kolejne naciśnięcia: 0 → +1 → +2 → +3 → 0) i **Mowa** (ON/OFF — mniej dudnienia, wyraźniejszy głos). Bass i Mowa wykluczają się nawzajem. Ustawienie jest zapamiętywane. Działa tylko na urządzeniach z systemowym korektorem; na pozostałych przyciski są wyszarzone.
+- **Aktualizacja ze strony WWW.** Na stronie sterowania jest sekcja **Aktualizacja DeskClock**: sprawdzenie, pobranie i otwarcie instalacji na tablecie. Samą instalację trzeba potwierdzić na ekranie tabletu — tego Android nie pozwala zrobić zdalnie.
+- **Starsze Androidy (przed 7.1.1):** katalog stacji i strumienie HTTPS nie działały z błędem „Trust anchor for certification path not found”. Aplikacja dołącza teraz brakujące, zaufane certyfikaty główne (m.in. Let's Encrypt). Na nowszych Androidach nic się nie zmienia.
+- W panelu radia i na stronie WWW jest link do strony projektu: pomoc, nowości i kontakt z autorem.
+
 ## 4.3.x — RDS, klawiatura i pilot
 
 - **RDS — tytuł utworu w polu daty.** Gdy gra radio, pole daty pokazuje na zmianę: 5 sekund datę, potem ♪ tytuł utworu. Długi tytuł przewija się jak tekst kalendarza. Gdy stacja nie podaje tytułu, widać jej nazwę. Włączysz i wyłączysz to w **Ustawienia → Wygląd → RDS** oraz przyciskiem **RDS** na stronie WWW. Po wyłączeniu w polu daty jest zawsze sama data.

@@ -52,6 +52,8 @@ Panel radia przewija się w całości razem z tytułem, adresem sterowania, kode
 - **Dodaj nową → Wyszukaj w katalogu** od razu pokazuje listę polskich stacji z katalogu Radio Browser (zapamiętaną w tablecie, odświeżaną co 7 dni). Każda wpisana litera filtruje nazwy po fragmencie — „rock” znajdzie „Radio Rock” i „Rock Radio”; wielkość liter i polskie znaki nie mają znaczenia. Od 3 znaków, po krótkiej pauzie, dochodzi sekcja **Cały świat**; przycisk **Szukaj w całym katalogu** wymusza to wyszukiwanie. Stacja z kilkoma streamami ma ich liczbę w nawiasie — wybierz jeden.
 - Przycisk **Bluetooth** w nagłówku panelu (tylko Android do 11) włącza i wyłącza Bluetooth oraz łączy wybrany, wcześniej sparowany głośnik. Parowanie nowego urządzenia robi się w ustawieniach Androida.
 - **Dodaj nową → Wpisz stację ręcznie** pozwala podać nazwę i adres HTTP/HTTPS.
+- Pod głośnością jest **korektor**: **Bass** (0 → +1 → +2 → +3 → 0) i **Mowa** (ON/OFF). Włączenie basu wyłącza Mowę i odwrotnie. Ustawienie obowiązuje dla wszystkich stacji i jest zapamiętywane. Jeśli urządzenie nie ma systemowego korektora, przyciski są wyszarzone.
+- Na dole panelu jest link do strony projektu (pomoc, nowości, kontakt z autorem).
 
 ## Sterowanie radiem przez WWW
 
@@ -70,7 +72,9 @@ Strona WWW pozwala:
 - **Sleep** — wyłącznik czasowy radia: kolejne naciśnięcia ustawiają 30 → 60 → 90 min → wyłączony (działa tylko, gdy radio gra),
 - **Refresh** — zeruje cykl odświeżania, tak jak dotknięcie zegara,
 - **Zdjęcie >>** — następne zdjęcie ramki (przycisk jest aktywny tylko w trybie ramki na zdjęcia),
-- **RDS ON/OFF** — tytuł utworu w polu daty (to samo ustawienie co w aplikacji).
+- **RDS ON/OFF** — tytuł utworu w polu daty (to samo ustawienie co w aplikacji),
+- **Bass** i **Mowa** — korektor, tak samo jak w panelu radia w aplikacji,
+- **Aktualizacja DeskClock** — sprawdzenie aktualizacji, pobranie i otwarcie instalacji na tablecie; instalację trzeba potwierdzić na ekranie tabletu.
 
 Aplikacja i strona WWW korzystają z jednej wspólnej kolejności stacji.
 
@@ -129,6 +133,12 @@ W **Ustawienia → Aktualizacje** wybierz kanał:
 - **Beta** — sprawdzanie w każdym cyklu, czyli co 5 minut.
 
 Sprawdzanie automatyczne i ręczne pobiera tylko mały plik z informacją o wersji. APK nie jest pobierane w tle — pobieranie rozpoczyna się dopiero po dotknięciu opcji instalacji i potwierdzeniu przez użytkownika. Przed uruchomieniem instalatora aplikacja weryfikuje sumę SHA‑256.
+
+Aktualizację można też uruchomić ze strony sterowania WWW (sekcja **Aktualizacja DeskClock**). Strona sprawdza i pobiera aktualizację tak samo jak Ustawienia, ale okno instalacji pojawia się na tablecie i trzeba je potwierdzić na miejscu. Po instalacji DeskClock uruchamia się ponownie sam (jeżeli włączony jest autostart).
+
+### Starsze Androidy i certyfikaty
+
+Androidy starsze niż 7.1.1 nie znają części współczesnych certyfikatów głównych (np. Let's Encrypt). DeskClock dołącza brakujące, zaufane certyfikaty i używa ich na takich urządzeniach do wszystkich połączeń HTTPS — katalogu stacji, strumieni radia, pogody i ostrzeżeń. Weryfikacja certyfikatów nie jest wyłączana. Jeżeli mimo to któraś stacja HTTPS nie gra, podaj jej adres na grupie projektu.
 
 ## Instrukcja i „Co nowego”
 

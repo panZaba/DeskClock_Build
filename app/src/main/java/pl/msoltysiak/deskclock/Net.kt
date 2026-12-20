@@ -40,7 +40,7 @@ object Net {
 
     private fun request(url: String, label: String): Resp {
         val c = URL(url).openConnection() as HttpURLConnection
-        if (c is HttpsURLConnection) legacyFactory?.let { c.sslSocketFactory = it }
+        if (c is HttpsURLConnection) (AppTls.legacyFactory() ?: legacyFactory)?.let { c.sslSocketFactory = it }
         c.connectTimeout = 15000
         c.readTimeout = 20000
         c.useCaches = false

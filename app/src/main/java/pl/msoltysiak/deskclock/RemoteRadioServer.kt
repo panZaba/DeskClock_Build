@@ -271,6 +271,25 @@ class RemoteRadioServer(
                 control.setRds(on)
                 writeJson(output, 200, okJson().put("rds", on))
             }
+            "/api/eq/bass" -> {
+                val level = control.eqCycleBass()
+                if (level == null) writeJson(output, 409, errorJson("Ten tablet nie obsługuje korektora"))
+                else writeJson(output, 200, okJson().put("bass", level))
+            }
+            "/api/eq/speech" -> {
+                val on = control.eqToggleSpeech()
+                if (on == null) writeJson(output, 409, errorJson("Ten tablet nie obsługuje korektora"))
+                else writeJson(output, 200, okJson().put("speech", on))
+            }
+            "/api/update/check" -> {
+                control.updateCheck()
+                writeJson(output, 200, okJson())
+            }
+            "/api/update/install" -> {
+                val error = control.updateInstall()
+                if (error != null) writeJson(output, 409, errorJson(error))
+                else writeJson(output, 200, okJson())
+            }
             "/api/reorder" -> {
                 val source = request.json().optJSONArray("ids")
                 if (source == null || source.length() > 200) {
@@ -356,6 +375,15 @@ class RemoteRadioServer(
         put("sleep", snapshot.sleepMinutes)
         put("rds", snapshot.rdsEnabled)
         put("frame", snapshot.photoFrame)
+        put("eqSupported", snapshot.eqSupported)
+        put("bass", snapshot.bassLevel)
+        put("speech", snapshot.speechOn)
+        put("update", JSONObject()
+            .put("version", snapshot.appVersion)
+            .put("channel", snapshot.updateChannel)
+            .put("available", snapshot.updateAvailable ?: JSONObject.NULL)
+            .put("status", snapshot.updateStatus.take(300))
+            .put("busy", snapshot.updateBusy))
         put("stations", stationsJson(snapshot.stations))
     }
 
